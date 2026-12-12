@@ -1,0 +1,14 @@
+[package]
+name = "ebay-wasm"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+switchboard-guest-sdk = { git = "https://github.com/daltoniam/switchboard.git" }
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
