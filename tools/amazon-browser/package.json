@@ -1,0 +1,13 @@
+{
+  "name": "amazon-browser",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "smoke": "node --test test/smoke.js"
+  },
+  "dependencies": {
+    "playwright-core": "1.65.1"
+  }
+}

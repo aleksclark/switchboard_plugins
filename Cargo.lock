@@ -24,6 +24,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "amazon-wasm"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "switchboard-guest-sdk",
+]
+
+[[package]]
 name = "anyhow"
 version = "1.0.102"
 source = "registry+https://github.com/rust-lang/crates.io-index"
