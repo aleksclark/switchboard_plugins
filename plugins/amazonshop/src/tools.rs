@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use switchboard_guest_sdk::ToolDefinition;
 
-pub const CHECK: &str = "amazon_check_availability";
+pub const CHECK: &str = "amazonshop_check_availability";
 
 pub fn tool_definitions() -> Vec<ToolDefinition> {
     vec![ToolDefinition {

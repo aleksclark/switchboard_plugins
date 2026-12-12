@@ -24,7 +24,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "amazon-wasm"
+name = "amazonshop-wasm"
 version = "0.1.0"
 dependencies = [
  "serde",

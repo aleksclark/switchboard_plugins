@@ -8,8 +8,8 @@ import { fixtures, inStock, item, offer, outOfStock } from './fixtures.js';
 
 const target = new URL('../../../target/', import.meta.url);
 const host = fileURLToPath(new URL('local/wasm-debug', target));
-const wasm = fileURLToPath(new URL('wasm32-wasip1/release/amazon_wasm.wasm', target));
-const tool = 'amazon_check_availability';
+const wasm = fileURLToPath(new URL('wasm32-wasip1/release/amazonshop_wasm.wasm', target));
+const tool = 'amazonshop_check_availability';
 
 test('wasm-debug -> WASM exports -> authenticated companion -> synthetic local product page', async t => {
   const f = await fixtures(t);
@@ -21,9 +21,11 @@ test('wasm-debug -> WASM exports -> authenticated companion -> synthetic local p
     assert.equal(stderr, '');
     assert.ok(!stdout.includes(credentials.companion_token));
     assert.doesNotMatch(stdout, /ExampleUser|ExamplePerson|FixtureCity|\b00000\b/);
-    return JSON.parse(stdout);
+    return args[0] === 'name' ? stdout.trim() : JSON.parse(stdout);
   }
+  assert.equal(await call('name'), 'amazonshop');
   const meta = await call('metadata');
+  assert.equal(meta.name, 'amazonshop');
   assert.deepEqual(meta.plain_text_keys, ['companion_port']);
   const tools = await call('tools');
   assert.deepEqual(tools.map(x => x.name), [tool]);

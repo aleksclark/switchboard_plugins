@@ -6,7 +6,7 @@ import { readProduct, validExpectation } from './product.js';
 import { listen } from './server.js';
 
 process.umask(0o077);
-const root = join(homedir(), '.switchboard-amazon');
+const root = join(homedir(), '.switchboard-amazonshop');
 const profile = join(root, 'profile');
 const expectation = join(root, 'expected.json');
 const keys = join(root, 'companion.json');
@@ -76,6 +76,6 @@ async function main(command) {
 }
 
 main(process.argv[2]).catch(() => {
-  console.error('Amazon companion stopped. Check initialization, private permissions, expected.json, and browser availability.');
+  console.error('Amazonshop companion stopped. Check initialization, private permissions, expected.json, and browser availability.');
   process.exitCode = 1;
 });

@@ -1,7 +1,10 @@
-# Personal Amazon.com availability (local, experimental)
+# amazonshop — personal Amazon.com availability (experimental)
 
-One read-only tool, `amazon_check_availability`. This is a source build, not a
-published marketplace release. It observes **one** displayed US English offer
+The plugin ID is `amazonshop`, separate from Switchboard's built-in `amazon`
+integration. Do not rename the artifact to `amazon.wasm` or reuse the built-in
+integration's configuration. The browser companion runs separately from the WASM guest.
+
+One read-only tool, `amazonshop_check_availability`, observes **one** displayed US English offer
 for a specific child ASIN, in a dedicated browser signed in by its owner. No
 product search, variant clicking, account operations, cart, checkout, Keepa,
 session export/import, or challenge automation. Use only on your own machine,
@@ -15,22 +18,25 @@ From the repository root, use the workspace Rust toolchain (`wasm32-wasip1`,
 working Chromium sandbox. Install browser dependencies **locally** if missing:
 
 ```sh
-npm --prefix tools/amazon-browser ci --ignore-scripts
+npm --prefix tools/amazonshop-browser ci --ignore-scripts
 # Optional isolated browser binary location; keep this env for subsequent commands.
 export PLAYWRIGHT_BROWSERS_PATH="$PWD/target/local/browsers"
-tools/amazon-browser/node_modules/.bin/playwright-core install chromium
+tools/amazonshop-browser/node_modules/.bin/playwright-core install chromium
 
-cargo test -p amazon-wasm
-cargo fmt -p amazon-wasm --check
+cargo test -p amazonshop-wasm
+cargo fmt -p amazonshop-wasm --check
 RUSTFLAGS='-C link-arg=--allow-undefined' cargo build --target wasm32-wasip1 --release
 mkdir -p target/local
 go -C tools/wasm-debug build -o ../../target/local/wasm-debug .
-npm --prefix tools/amazon-browser test
-npm --prefix tools/amazon-browser run smoke
+npm --prefix tools/amazonshop-browser test
+npm --prefix tools/amazonshop-browser run smoke
 ```
 
 If using a matching cached Playwright Chromium, skip both
-the `export` and browser install. Tests use throwaway profiles and synthetic
+the `export` and browser install. Ubuntu CI sets `AMAZONSHOP_TEST_CHANNEL=chrome`
+for fixtures only, using the runner's packaged Chrome with sandbox support.
+The companion always uses Chromium with sandboxing enabled.
+Tests use throwaway profiles and synthetic
 HTML on ephemeral IPv4 loopback ports; they never run interactive sign-in or
 use your normal browser. The smoke runs `tools/wasm-debug` against the built
 artifact, checks metadata/tool discovery, configures and dispatches the tool
@@ -43,8 +49,8 @@ verbose logs are not secret-safe). No running Switchboard instance needed.
 1. On a trusted single-user Linux desktop, build as above. From the repo root:
 
    ```sh
-   node tools/amazon-browser/cli.js init       # once; refuses existing directory
-   node tools/amazon-browser/cli.js signin     # opens the dedicated browser
+   node tools/amazonshop-browser/cli.js init       # once; refuses existing directory
+   node tools/amazonshop-browser/cli.js signin     # opens the dedicated browser
    ```
 
    `signin` opens Amazon.com **without a server running**. Sign in yourself,
@@ -52,7 +58,7 @@ verbose logs are not secret-safe). No running Switchboard instance needed.
    browser. Confirm the selected delivery destination is the intended one.
    Close the entire browser normally so it can persist its own profile. Do
    not copy a profile, cookies or credentials into this directory or into a tool.
-2. With a private local editor, fill `~/.switchboard-amazon/expected.json`
+2. With a private local editor, fill `~/.switchboard-amazonshop/expected.json`
    from the three visible header labels, preserving case and punctuation,
    reducing whitespace to single spaces. Example **synthetic labels**:
 
@@ -65,16 +71,16 @@ verbose logs are not secret-safe). No running Switchboard instance needed.
    It compares displayed labels, not an address ID or full street address.
    Keep the directory and profile owner-only (`0700`) and files `0600`.
    Keep them outside sync, logs, source control and unprotected backups.
-3. `node tools/amazon-browser/cli.js serve` runs the isolated persistent
+3. `node tools/amazonshop-browser/cli.js serve` runs the isolated persistent
    Chromium profile headless, with page scripts, service workers, subresources
    and redirects blocked for checks. No browser control port. On each start
    the companion binds an ephemeral `127.0.0.1` port and writes a fresh random
-   256-bit bearer token and the port to private `~/.switchboard-amazon/companion.json`.
+   256-bit bearer token and the port to private `~/.switchboard-amazonshop/companion.json`.
    Do not forward this port or enable debug/trace logging. The only endpoint
    accepts authenticated JSON POSTs to `/v1/availability` from non-browser
    clients, with one check at a time (overlap is rejected, not queued).
 4. In a trusted **local** Switchboard host supporting the WASM HTTP capability
-   and loopback, use `target/wasm32-wasip1/release/amazon_wasm.wasm` and set the
+   and loopback, use `amazonshop.wasm` (source build: `target/wasm32-wasip1/release/amazonshop_wasm.wasm`) and set the
    `companion_port` and secret `companion_token` fields from that file through
    the private plugin configuration UI. Never put them in chat, tool arguments
    or shell history. Host and companion must share a network namespace. Do not

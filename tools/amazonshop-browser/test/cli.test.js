@@ -7,9 +7,9 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 test('initialization is private, refuses existing directories and never accepts a profile path', async t => {
-  const home = await mkdtemp(join(tmpdir(), 'amazon-init-'));
+  const home = await mkdtemp(join(tmpdir(), 'amazonshop-init-'));
   t.after(() => rm(home, { recursive: true, force: true }));
-  const root = join(home, '.switchboard-amazon');
+  const root = join(home, '.switchboard-amazonshop');
   const cli = fileURLToPath(new URL('../cli.js', import.meta.url));
   const run = (...args) => spawnSync(process.execPath, [cli, ...args], {
     env: { HOME: home, PLAYWRIGHT_BROWSERS_PATH: join(home, 'no-browsers') }, timeout: 5000,

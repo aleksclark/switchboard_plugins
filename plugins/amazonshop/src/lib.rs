@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
 use switchboard_guest_sdk as sdk;
 
+const PLUGIN_NAME: &str = "amazonshop";
 static CONFIG: Mutex<Option<Config>> = Mutex::new(None);
 
 #[derive(Clone, Deserialize)]
@@ -26,19 +27,21 @@ fn config(bytes: &[u8]) -> Option<Config> {
 
 #[no_mangle]
 pub extern "C" fn name() -> u64 {
-    sdk::leaked_string("amazon")
+    sdk::leaked_string(PLUGIN_NAME)
 }
 
 #[no_mangle]
 pub extern "C" fn metadata() -> u64 {
     sdk::leaked_metadata(&sdk::PluginMetadata {
-        name: "amazon".into(),
+        name: PLUGIN_NAME.into(),
         version: env!("CARGO_PKG_VERSION").into(),
         abi_version: 1,
         description: "Personal read-only Amazon.com availability via an isolated local browser"
             .into(),
         author: "aleksclark".into(),
-        homepage: "https://github.com/aleksclark/switchboard_plugins".into(),
+        homepage:
+            "https://github.com/aleksclark/switchboard_plugins/tree/master/plugins/amazonshop"
+                .into(),
         license: "MIT".into(),
         capabilities: vec!["http".into()],
         credential_keys: vec!["companion_port".into(), "companion_token".into()],
@@ -62,13 +65,13 @@ pub extern "C" fn tools() -> u64 {
 #[no_mangle]
 pub extern "C" fn configure(ptr_size: u64) -> u64 {
     let Ok(mut active) = CONFIG.lock() else {
-        return sdk::leaked_string("amazon: configuration unavailable");
+        return sdk::leaked_string("amazonshop: configuration unavailable");
     };
     *active = config(&sdk::read_input(ptr_size));
     if active.is_some() {
         0
     } else {
-        sdk::leaked_string("amazon: expected companion_port and 64 hex digit companion_token")
+        sdk::leaked_string("amazonshop: expected companion_port and 64 hex digit companion_token")
     }
 }
 
@@ -81,7 +84,7 @@ pub extern "C" fn healthy() -> i32 {
 pub extern "C" fn execute(ptr_size: u64) -> u64 {
     let result = match serde_json::from_slice(&sdk::read_input(ptr_size)) {
         Ok(request) => dispatch(request),
-        Err(_) => sdk::err_result("amazon: invalid request"),
+        Err(_) => sdk::err_result("amazonshop: invalid request"),
     };
     sdk::leaked_result(&serde_json::to_vec(&result).unwrap_or_default())
 }
@@ -151,13 +154,13 @@ impl<'de> serde::de::Visitor<'de> for Selections {
 
 fn dispatch(request: sdk::ExecuteRequest) -> sdk::ToolResult {
     if request.tool_name != tools::CHECK {
-        return sdk::err_result("amazon: unknown tool");
+        return sdk::err_result("amazonshop: unknown tool");
     }
     let Some(item) = product(&request.args) else {
-        return sdk::err_result("amazon: supply only an exact ASIN and variant JSON string");
+        return sdk::err_result("amazonshop: supply only an exact ASIN and variant JSON string");
     };
     let Some(cfg) = CONFIG.lock().ok().and_then(|active| active.clone()) else {
-        return sdk::err_result("amazon: not configured");
+        return sdk::err_result("amazonshop: not configured");
     };
     let req = sdk::HttpRequest {
         method: "POST".into(),
@@ -176,11 +179,11 @@ fn dispatch(request: sdk::ExecuteRequest) -> sdk::ToolResult {
     match sdk::host_http_request(&req) {
         Ok(resp) if resp.status == 200 => match observation(&resp.body, &item.asin) {
             Some(data) if !data.contains(&cfg.companion_token) => sdk::raw_result(data),
-            _ => sdk::err_result("amazon: unknown availability; invalid companion reply"),
+            _ => sdk::err_result("amazonshop: unknown availability; invalid companion reply"),
         },
-        _ => {
-            sdk::err_result("amazon: unknown availability; check local companion and configuration")
-        }
+        _ => sdk::err_result(
+            "amazonshop: unknown availability; check local companion and configuration",
+        ),
     }
 }
 

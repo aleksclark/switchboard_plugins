@@ -50,7 +50,7 @@ jobs:
 
       - name: Test plugins
         run: |
-          cargo fmt -p primer-wasm -p platen-wasm -p search-wasm -p document-wasm -p ebay-wasm -p amazon-wasm --check
+          cargo fmt -p primer-wasm -p platen-wasm -p search-wasm -p document-wasm -p ebay-wasm -p amazonshop-wasm --check
           cargo test --workspace --locked
 
       - name: Build all plugins
@@ -86,10 +86,12 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Test Amazon companion and WASM with isolated browser fixtures
-        working-directory: tools/amazon-browser
+      - name: Test amazonshop companion and WASM with isolated browser fixtures
+        working-directory: tools/amazonshop-browser
+        env:
+          AMAZONSHOP_TEST_CHANNEL: chrome
         run: |
+          google-chrome --version
           npm ci --ignore-scripts
-          node_modules/.bin/playwright-core install --with-deps --no-shell chromium
           npm test
           npm run smoke

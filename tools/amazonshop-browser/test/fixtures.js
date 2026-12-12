@@ -28,14 +28,17 @@ export const inStock = `${product}<div id="availability">In Stock.</div>
 export const outOfStock = `${product}<div id="availability">Currently unavailable.</div></div>`;
 
 export async function fixtures(t) {
-  const home = await mkdtemp(join(tmpdir(), 'amazon-test-'));
+  const home = await mkdtemp(join(tmpdir(), 'amazonshop-test-'));
   let context;
   t.after(async () => {
     await context?.close();
     await rm(home, { recursive: true, force: true });
   });
   context = await chromium.launchPersistentContext(join(home, 'profile'), {
-    channel: 'chromium', headless: true, chromiumSandbox: true,
+    // Hosted Ubuntu permits sandboxed user namespaces for its packaged Chrome,
+    // not for Playwright's browser downloaded under the runner's home directory.
+    channel: process.env.AMAZONSHOP_TEST_CHANNEL === 'chrome' ? 'chrome' : 'chromium',
+    headless: true, chromiumSandbox: true,
     javaScriptEnabled: false, serviceWorkers: 'block', acceptDownloads: false,
     // Keep Chromium's Unix singleton socket path short even in a deep worktree.
     env: { HOME: home, TMPDIR: home.length > 55 ? relative(process.cwd(), home) : home, PATH: process.env.PATH },

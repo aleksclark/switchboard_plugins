@@ -8,6 +8,12 @@ for toml in plugins/*/Cargo.toml; do
   plugins+=("$(basename "${toml%/*}")")
 done
 
+# The built-in Amazon integration owns this ID; the personal guest is amazonshop.
+if ! jq -e 'all(.plugins[]; .name != "amazon")' manifest.json >/dev/null; then
+  echo 'Invalid manifest or reserved plugin ID: amazon' >&2
+  exit 1
+fi
+
 # Do not deduplicate: repeated listings must fail too.
 diff -u <(printf '%s\n' "${plugins[@]}" | sort) <(jq -r '.plugins[].name' manifest.json | sort)
 

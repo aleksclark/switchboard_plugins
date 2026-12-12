@@ -199,10 +199,10 @@
       "versions": []
     },
     {
-      "name": "amazon",
+      "name": "amazonshop",
       "description": "Read-only Amazon.com availability for an exact product variant via a dedicated local browser companion",
       "author": "aleksclark",
-      "homepage": "https://github.com/aleksclark/switchboard_plugins/tree/master/plugins/amazon",
+      "homepage": "https://github.com/aleksclark/switchboard_plugins/tree/master/plugins/amazonshop",
       "license": "MIT",
       "versions": []
     }
