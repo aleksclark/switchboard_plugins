@@ -181,6 +181,14 @@
       "homepage": "https://github.com/aleksclark/switchboard_plugins",
       "license": "MIT",
       "versions": []
+    },
+    {
+      "name": "document",
+      "description": "Read selected pages of public HTTPS PDFs or UTF-8 text via a local, sandboxed reader companion",
+      "author": "aleksclark",
+      "homepage": "https://github.com/aleksclark/switchboard_plugins/tree/master/plugins/document",
+      "license": "MIT",
+      "versions": []
     }
   ]
 }

@@ -92,6 +92,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "document-wasm"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "switchboard-guest-sdk",
+]
+
+[[package]]
 name = "either"
 version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
