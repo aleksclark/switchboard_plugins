@@ -48,19 +48,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-      - name: Test Primer setup and routing
-        run: cargo test -p primer-wasm
-
-      - name: Test Platen request mapping
+      - name: Test plugins
         run: |
-          cargo test -p platen-wasm
-          cargo fmt -p platen-wasm --check
-
-      - name: Test search providers and fallback
-        run: cargo test -p search-wasm
+          cargo fmt -p primer-wasm -p platen-wasm -p search-wasm -p document-wasm -p ebay-wasm -p amazon-wasm --check
+          cargo test --workspace --locked
 
       - name: Build all plugins
-        run: cargo build --target wasm32-wasip1 --release
+        run: cargo build --target wasm32-wasip1 --release --locked
         env:
           RUSTFLAGS: -C link-arg=--allow-undefined
 
@@ -69,16 +63,33 @@ jobs:
           go-version-file: tools/wasm-debug/go.mod
           cache-dependency-path: tools/wasm-debug/go.sum
 
-      - name: Verify Primer and search through WASM exports
-        run: go -C tools/wasm-debug test -race ./...
-
-      - name: Verify WASM outputs exist
+      - name: Verify manifest, release assets and WASM names
         run: |
-          for plugin in homeassistant radarr sonarr lidarr readarr prowlarr agents primer platen search; do
-            file="target/wasm32-wasip1/release/${plugin}_wasm.wasm"
-            if [ ! -f "$file" ]; then
-              echo "MISSING: $file"
-              exit 1
-            fi
-            echo "OK: $file ($(stat -c%s "$file") bytes)"
+          bash tools/stage-plugins.sh "$RUNNER_TEMP/plugin-assets"
+          mkdir -p target/local
+          go -C tools/wasm-debug build -o ../../target/local/wasm-debug .
+          for file in "$RUNNER_TEMP"/plugin-assets/*.wasm; do
+            test "$(target/local/wasm-debug "$file" name)" = "$(basename "$file" .wasm)"
           done
+
+      - name: Verify Primer, search and eBay through WASM exports
+        run: go -C tools/wasm-debug test -race -count=1 ./...
+
+      - name: Test document reader and WASM with sandboxed PDF fixtures
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq bubblewrap poppler-utils util-linux
+          go -C plugins/document/reader vet -tags=smoke ./...
+          go -C plugins/document/reader test -race -tags=smoke -count=1 ./...
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Test Amazon companion and WASM with isolated browser fixtures
+        working-directory: tools/amazon-browser
+        run: |
+          npm ci --ignore-scripts
+          node_modules/.bin/playwright-core install --with-deps --no-shell chromium
+          npm test
+          npm run smoke

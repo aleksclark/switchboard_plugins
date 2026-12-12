@@ -23,7 +23,7 @@ go -C plugins/document/reader build -o ../../../target/document-reader .
 2. With `DOCUMENT_TOKEN` set, run `./target/document-reader`. It prints the chosen `127.0.0.1` port, not the token. Default `-port 0` selects an ephemeral port. For a stable setup, specify an unused unprivileged port with `-port`. Do not expose it through a network proxy.
 3. Load `target/wasm32-wasip1/release/document_wasm.wasm` as a local plugin in a compatible host. Configure `reader_port` with the number printed above and `reader_token` with the same secret. Only the port is plain text. Keep the reader running and update the port after restarts when using ephemeral ports. `healthy` reports valid guest configuration, **not** liveness of the reader. Use a trusted single-user environment: the host speaks HTTP to loopback and assumes the configured port belongs to this reader.
 
-This is a personal, source-only registration. The manifest has no released version, and the shared release workflow does not publish this plugin.
+An empty manifest version list means the guest is available from source only. The release workflow packages the WASM guest, not the Linux reader; build and run the reader separately even with a released guest.
 
 ## Tool contract
 

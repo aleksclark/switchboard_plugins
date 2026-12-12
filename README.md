@@ -14,18 +14,24 @@ Community WASM plugins for [Switchboard](https://github.com/daltoniam/switchboar
 | [prowlarr](plugins/prowlarr/) | 25 | Prowlarr indexer manager — indexers, search, applications, download clients |
 | [primer](plugins/primer/) | 103 | Primer TV catalog, Tasks assignments, reading library and plans, and content ingest |
 | [platen](plugins/platen/) | 14 | Platen printers and scanner — print with dry run and paper confirmation, ink and queues, scans, Paperless filing |
+| [search](plugins/search/) | 1 | `search_web` — cost-ordered fallback across configured Brave, Tavily and Exa keys |
+| [document](plugins/document/) | 1 | `document_read` — public HTTPS PDF and text extraction via a sandboxed Linux reader |
+| [ebay](plugins/ebay/) | 2 | `ebay_search`, `ebay_get_listing` — active listings via the eBay Browse API |
+| [amazon](plugins/amazon/) | 1 | `amazon_check_availability` — exact Amazon.com variant via a dedicated local browser |
 
 ## Installing
+
+Plugins with `"versions": []` in `manifest.json` are source-only until a release publishes their WASM assets. The marketplace skips these entries. The document reader and Amazon browser companions are separate local prerequisites, not bundled with WASM. See the linked plugin instructions for setup and fixture-only tests.
 
 In the Switchboard web UI (`http://localhost:3847/plugins`):
 
 1. Click **Add Manifest Source**
-2. Enter: `https://raw.githubusercontent.com/aleksclark/switchboard_plugins/main/manifest.json`
+2. Enter: `https://raw.githubusercontent.com/aleksclark/switchboard_plugins/master/manifest.json`
 3. Browse and install plugins with one click
 
 Or install directly by URL:
 ```
-https://github.com/aleksclark/switchboard_plugins/raw/main/dist/homeassistant.wasm
+https://github.com/aleksclark/switchboard_plugins/releases/latest/download/homeassistant.wasm
 ```
 
 ## Primer authentication
@@ -46,11 +52,11 @@ server supports it. The former browser-auth companion is retired.
 ## Building from source
 
 ```bash
-# Requires Rust with wasm32-wasip1 target
+# Requires protoc and Rust with wasm32-wasip1 target
 rustup target add wasm32-wasip1
 
 # Build all plugins
-cargo build --target wasm32-wasip1 --release
+RUSTFLAGS='-C link-arg=--allow-undefined' cargo build --locked --target wasm32-wasip1 --release
 
 # Output at target/wasm32-wasip1/release/<name>_wasm.wasm
 ```

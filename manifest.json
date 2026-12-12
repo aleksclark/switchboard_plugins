@@ -178,7 +178,7 @@
       "name": "search",
       "description": "Cost-ordered web search with Brave Search, Tavily and Exa",
       "author": "aleksclark",
-      "homepage": "https://github.com/aleksclark/switchboard_plugins",
+      "homepage": "https://github.com/aleksclark/switchboard_plugins/tree/master/plugins/search",
       "license": "MIT",
       "versions": []
     },
@@ -187,6 +187,22 @@
       "description": "Read selected pages of public HTTPS PDFs or UTF-8 text via a local, sandboxed reader companion",
       "author": "aleksclark",
       "homepage": "https://github.com/aleksclark/switchboard_plugins/tree/master/plugins/document",
+      "license": "MIT",
+      "versions": []
+    },
+    {
+      "name": "ebay",
+      "description": "Search active eBay listings and inspect asking prices, bids and availability via the Browse API",
+      "author": "aleksclark",
+      "homepage": "https://github.com/aleksclark/switchboard_plugins/tree/master/plugins/ebay",
+      "license": "MIT",
+      "versions": []
+    },
+    {
+      "name": "amazon",
+      "description": "Read-only Amazon.com availability for an exact product variant via a dedicated local browser companion",
+      "author": "aleksclark",
+      "homepage": "https://github.com/aleksclark/switchboard_plugins/tree/master/plugins/amazon",
       "license": "MIT",
       "versions": []
     }

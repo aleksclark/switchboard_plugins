@@ -53,40 +53,26 @@ jobs:
           RUSTFLAGS: -C link-arg=--allow-undefined
 
       - name: Prepare release assets
-        id: prep
-        run: |
-          mkdir -p dist
-          VERSION="${{ steps.version.outputs.tag }}"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
-          for plugin in homeassistant radarr sonarr lidarr readarr prowlarr agents primer platen search; do
-            src="target/wasm32-wasip1/release/${plugin}_wasm.wasm"
-            dst="dist/${plugin}.wasm"
-            if [ ! -f "$src" ]; then
-              echo "::error::Missing $src"
-              exit 1
-            fi
-            cp "$src" "$dst"
-            echo "OK: $dst ($(stat -c%s "$dst") bytes)"
-          done
+        run: bash tools/stage-plugins.sh "$RUNNER_TEMP/plugin-assets"
 
       - name: Create release
         id: release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.prep.outputs.version }}
-          name: ${{ steps.prep.outputs.version }}
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: ${{ steps.version.outputs.tag }}
           generate_release_notes: true
-          files: dist/*.wasm
+          files: ${{ runner.temp }}/plugin-assets/*.wasm
+          fail_on_unmatched_files: true
 
       - name: Update manifest.json
         env:
-          TAG: ${{ steps.prep.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
           SEMVER: ${{ steps.version.outputs.semver }}
           REPO: ${{ github.repository }}
         run: |
-          for plugin in homeassistant radarr sonarr lidarr readarr prowlarr agents primer platen search; do
-            wasm="dist/${plugin}.wasm"
+          for wasm in "$RUNNER_TEMP"/plugin-assets/*.wasm; do
+            plugin=$(basename "$wasm" .wasm)
             sha=$(sha256sum "$wasm" | awk '{print $1}')
             size=$(stat -c%s "$wasm")
             url="https://github.com/${REPO}/releases/download/${TAG}/${plugin}.wasm"
@@ -110,7 +96,8 @@ jobs:
                  else .
                  end
                )
-               ' manifest.json > manifest.tmp && mv manifest.tmp manifest.json
+               ' manifest.json > manifest.tmp
+            mv manifest.tmp manifest.json
           done
 
       - name: Commit manifest.json
@@ -121,6 +108,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "No manifest changes to commit"
           else
-            git commit -m "chore: update manifest.json for ${{ steps.prep.outputs.version }}"
+            git commit -m "chore: update manifest.json for ${{ steps.version.outputs.tag }}"
             git push
           fi
