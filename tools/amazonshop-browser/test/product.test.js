@@ -14,7 +14,20 @@ test('isolated browser checks only exact product, account, destination, variant 
   const f = await fixtures(t);
   const unknown = { status: 'unknown', stock: 'unknown' };
   const action = { status: 'action_required', stock: 'unknown' };
+  const modern = inStock.replace('<a id="nav-item-signout">Sign Out</a>', '')
+    .replace('<span id="nav-link-accountList-nav-line-1">Hello, ExampleUser</span>',
+      '<div id="navbar"><div id="nav-link-accountList"><a data-nav-ref="nav_youraccount_btn" data-nav-role="signin" href="https://www.amazon.com/gp/css/homepage.html"><span id="nav-link-accountList-nav-line-1">Hello, ExampleUser</span></a></div></div>')
+    .replace('FixtureCity 00000', 'FixtureCity 00000\u200c')
+    .replace('Friday, June 12', 'Overnight 4 AM - 8 AM')
+    .replace('<input', '<div id="newAccordionRow_0"><form id="addToCart"><input')
+    .replace('<div id="availability">', '<div id="desktop_qualifiedBuyBox"><div id="availability">')
+    .replace('<script>', '</div></form></div><div id="usedAccordionRow"><input id="ASIN" name="ASIN" value="B00000TEST"><div id="availability">Currently unavailable.</div></div><script>');
   const cases = [
+    ['static account and scoped offer', modern, { ...offer, delivery: 'Overnight 4 AM - 8 AM' }],
+    ['sign-in link', modern.replace('/gp/css/homepage.html', '/ap/signin'), action],
+    ['mismatched destination', modern.replace('FixtureCity', 'Other'), action],
+    ['conflicting ASIN', modern.replace('value="B00000TEST"', 'value="B00000FAKE"'), unknown],
+    ['delivery includes recipient', modern.replace('8 AM', '8 AM ExamplePerson'), unknown],
     ['exact', inStock, offer],
     ['unavailable', outOfStock, { status: 'observed', stock: 'out_of_stock' }],
     ['redirect', 'redirect', action],
