@@ -56,6 +56,9 @@ jobs:
           cargo test -p platen-wasm
           cargo fmt -p platen-wasm --check
 
+      - name: Test search providers and fallback
+        run: cargo test -p search-wasm
+
       - name: Build all plugins
         run: cargo build --target wasm32-wasip1 --release
         env:
@@ -66,12 +69,12 @@ jobs:
           go-version-file: tools/wasm-debug/go.mod
           cache-dependency-path: tools/wasm-debug/go.sum
 
-      - name: Verify Primer device discovery through WASM exports
+      - name: Verify Primer and search through WASM exports
         run: go -C tools/wasm-debug test -race ./...
 
       - name: Verify WASM outputs exist
         run: |
-          for plugin in homeassistant radarr sonarr lidarr readarr prowlarr agents primer platen; do
+          for plugin in homeassistant radarr sonarr lidarr readarr prowlarr agents primer platen search; do
             file="target/wasm32-wasip1/release/${plugin}_wasm.wasm"
             if [ ! -f "$file" ]; then
               echo "MISSING: $file"

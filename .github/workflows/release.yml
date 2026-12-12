@@ -59,7 +59,7 @@ jobs:
           VERSION="${{ steps.version.outputs.tag }}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-          for plugin in homeassistant radarr sonarr lidarr readarr prowlarr agents primer platen; do
+          for plugin in homeassistant radarr sonarr lidarr readarr prowlarr agents primer platen search; do
             src="target/wasm32-wasip1/release/${plugin}_wasm.wasm"
             dst="dist/${plugin}.wasm"
             if [ ! -f "$src" ]; then
@@ -85,7 +85,7 @@ jobs:
           SEMVER: ${{ steps.version.outputs.semver }}
           REPO: ${{ github.repository }}
         run: |
-          for plugin in homeassistant radarr sonarr lidarr readarr prowlarr agents primer platen; do
+          for plugin in homeassistant radarr sonarr lidarr readarr prowlarr agents primer platen search; do
             wasm="dist/${plugin}.wasm"
             sha=$(sha256sum "$wasm" | awk '{print $1}')
             size=$(stat -c%s "$wasm")
@@ -101,7 +101,8 @@ jobs:
                '
                .plugins |= map(
                  if .name == $name then
-                   .versions[-1].version = $ver
+                   (if .versions == [] then .versions = [{abi_min: 1, abi_max: 1}] else . end)
+                   | .versions[-1].version = $ver
                    | .versions[-1].url = $url
                    | .versions[-1].sha256 = $sha
                    | .versions[-1].size = $size

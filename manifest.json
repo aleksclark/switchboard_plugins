@@ -173,6 +173,14 @@
           "changelog": "Initial release — 14 tools: devices, printer status and queue, printing with dry run and confirmation, print history and cancel, scans, and Paperless filing and search."
         }
       ]
+    },
+    {
+      "name": "search",
+      "description": "Cost-ordered web search with Brave Search, Tavily and Exa",
+      "author": "aleksclark",
+      "homepage": "https://github.com/aleksclark/switchboard_plugins",
+      "license": "MIT",
+      "versions": []
     }
   ]
 }
