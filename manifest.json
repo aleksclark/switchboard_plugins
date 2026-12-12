@@ -11,13 +11,13 @@
       "license": "MIT",
       "versions": [
         {
-          "version": "2026.1114.1907",
+          "version": "2026.1212.2105",
           "abi_min": 1,
           "abi_max": 1,
-          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261114.190727/homeassistant.wasm",
-          "sha256": "fddef8dd4f3f528942f2f231b0abede81a34efc3a4f764cb6c9344a93fd7d1b0",
-          "size": 176205,
-          "released_at": "2026-11-14T19:07:49Z",
+          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261212.210511/homeassistant.wasm",
+          "sha256": "9d11044b3e9b1c106116e6a8d37af2ee978dd7bc77d24e42fd9715e433546ebf",
+          "size": 175944,
+          "released_at": "2026-12-12T21:05:38Z",
           "changelog": "Initial release — 26 tools: states, services, events, history, logbook, config, templates, calendars, intents, automations, scenes, scripts."
         }
       ]
@@ -30,13 +30,13 @@
       "license": "MIT",
       "versions": [
         {
-          "version": "2026.1114.1907",
+          "version": "2026.1212.2105",
           "abi_min": 1,
           "abi_max": 1,
-          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261114.190727/radarr.wasm",
-          "sha256": "a3baf345c45a828e6b9801016a58fd9e0264ace91bc5a5daa2b8eb5b560956c8",
-          "size": 159637,
-          "released_at": "2026-11-14T19:07:49Z",
+          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261212.210511/radarr.wasm",
+          "sha256": "4776b4ce91cb6e4c2e78d1a302677d9246682ae4f3e6e598420b90888f6b2c69",
+          "size": 159544,
+          "released_at": "2026-12-12T21:05:38Z",
           "changelog": "Initial release — 22 tools: movies, calendar, queue, history, commands, status, quality profiles, root folders, tags, blocklist, wanted/missing."
         }
       ]
@@ -49,13 +49,13 @@
       "license": "MIT",
       "versions": [
         {
-          "version": "2026.1114.1907",
+          "version": "2026.1212.2105",
           "abi_min": 1,
           "abi_max": 1,
-          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261114.190727/sonarr.wasm",
-          "sha256": "f1d4e36186bf78d6ef847ac9971f3f6c48cb4f2f417014e91e0bf233f2156f01",
-          "size": 161344,
-          "released_at": "2026-11-14T19:07:49Z",
+          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261212.210511/sonarr.wasm",
+          "sha256": "e554188e20dc3ef736da04acb7039185bea84fdc211be7c2ccc591764822fedd",
+          "size": 161251,
+          "released_at": "2026-12-12T21:05:38Z",
           "changelog": "Initial release — 24 tools: series, episodes, calendar, queue, history, commands, status, quality profiles, root folders, tags, blocklist, wanted/missing."
         }
       ]
@@ -68,13 +68,13 @@
       "license": "MIT",
       "versions": [
         {
-          "version": "2026.1114.1907",
+          "version": "2026.1212.2105",
           "abi_min": 1,
           "abi_max": 1,
-          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261114.190727/lidarr.wasm",
-          "sha256": "fcc636e11b5b2d7f13016598194cfd9c985211a9a639d6e633759d48f59915e7",
-          "size": 163082,
-          "released_at": "2026-11-14T19:07:49Z",
+          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261212.210511/lidarr.wasm",
+          "sha256": "17763b2cb8a39f9191da4585f8f0040b5f0bc7084bc879e46880abdce5adf3ac",
+          "size": 163054,
+          "released_at": "2026-12-12T21:05:38Z",
           "changelog": "Initial release — 27 tools: artists, albums, calendar, queue, history, commands, status, quality/metadata profiles, root folders, tags, blocklist, wanted/missing."
         }
       ]
@@ -87,13 +87,13 @@
       "license": "MIT",
       "versions": [
         {
-          "version": "2026.1114.1907",
+          "version": "2026.1212.2105",
           "abi_min": 1,
           "abi_max": 1,
-          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261114.190727/readarr.wasm",
-          "sha256": "b4b436dc37f2cb223df8d264e6e17df6a8d8f8681d68278df1906c2990a43785",
-          "size": 165258,
-          "released_at": "2026-11-14T19:07:49Z",
+          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261212.210511/readarr.wasm",
+          "sha256": "8760ea3c32c466fb51746d22c6f4d38c4291c7cb55537fe5d54c9f1b969f10fb",
+          "size": 165165,
+          "released_at": "2026-12-12T21:05:38Z",
           "changelog": "Initial release — 29 tools: authors, books, calendar, queue, history, commands, status, quality/metadata profiles, root folders, tags, blocklist, wanted/missing."
         }
       ]
@@ -106,13 +106,13 @@
       "license": "MIT",
       "versions": [
         {
-          "version": "2026.1114.1907",
+          "version": "2026.1212.2105",
           "abi_min": 1,
           "abi_max": 1,
-          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261114.190727/prowlarr.wasm",
-          "sha256": "db79beb82a7a5acb7a6cf28aa40e99ccb71e4bedd0f6e39e282f4078e035eb44",
-          "size": 157294,
-          "released_at": "2026-11-14T19:07:49Z",
+          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261212.210511/prowlarr.wasm",
+          "sha256": "ca5457f05e3a5945adc96eea7de940e3ceecd121f6b3c5ca78f8db467ebad386",
+          "size": 157024,
+          "released_at": "2026-12-12T21:05:38Z",
           "changelog": "Initial release — 25 tools: indexers, search, applications, indexer proxies, status, tags, download clients, notifications."
         }
       ]
@@ -125,13 +125,13 @@
       "license": "MIT",
       "versions": [
         {
-          "version": "2026.1114.1907",
+          "version": "2026.1212.2105",
           "abi_min": 1,
           "abi_max": 1,
-          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261114.190727/agents.wasm",
-          "sha256": "a196e614b789126fab49916d28768a1da3a24571fc286d8d602f0cf7073d1f80",
-          "size": 244478,
-          "released_at": "2026-11-14T19:07:49Z",
+          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261212.210511/agents.wasm",
+          "sha256": "6a5d205dffb99a8df9e48e4bcbb7ec1cdd46e8e4143f35c1be1b9e059c709409",
+          "size": 243565,
+          "released_at": "2026-12-12T21:05:38Z",
           "changelog": "Initial release — 21 tools: project lifecycle, workspace management, agent spawn/stop/restart, A2A messaging, proxy discovery, skill-based routing."
         }
       ]
@@ -144,13 +144,13 @@
       "license": "MIT",
       "versions": [
         {
-          "version": "2026.1114.1907",
+          "version": "2026.1212.2105",
           "abi_min": 1,
           "abi_max": 1,
-          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261114.190727/primer.wasm",
-          "sha256": "e7a0900c8be40bb492ca702d8f30c702bc97a805b7c994d6bb66b3a2b99c55fa",
-          "size": 227419,
-          "released_at": "2026-11-14T19:07:49Z",
+          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261212.210511/primer.wasm",
+          "sha256": "ac9b783868866f27222969545a78d56d1e190f2429171286d52bb04d0b6b73ca",
+          "size": 227329,
+          "released_at": "2026-12-12T21:05:38Z",
           "changelog": "Initial release — 39 tools for Primer TV catalog and scheduling, Primer Tasks assignments and verification, and content ingest reconciliation."
         }
       ]
@@ -163,13 +163,13 @@
       "license": "MIT",
       "versions": [
         {
-          "version": "2026.1114.1907",
+          "version": "2026.1212.2105",
           "abi_min": 1,
           "abi_max": 1,
-          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261114.190727/platen.wasm",
-          "sha256": "0d8a45042b5f34c80e44f9607e2ab4cb99d7b72c8f4f31131457e6a0bed22b2a",
-          "size": 167271,
-          "released_at": "2026-11-14T19:07:49Z",
+          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261212.210511/platen.wasm",
+          "sha256": "0fcc7509e93a0451ca0e69b372bd8c5a9a812366613f2f6b5de1461cbf44177b",
+          "size": 167188,
+          "released_at": "2026-12-12T21:05:38Z",
           "changelog": "Initial release — 14 tools: devices, printer status and queue, printing with dry run and confirmation, print history and cancel, scans, and Paperless filing and search."
         }
       ]
@@ -180,7 +180,17 @@
       "author": "aleksclark",
       "homepage": "https://github.com/aleksclark/switchboard_plugins/tree/master/plugins/search",
       "license": "MIT",
-      "versions": []
+      "versions": [
+        {
+          "abi_min": 1,
+          "abi_max": 1,
+          "version": "2026.1212.2105",
+          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261212.210511/search.wasm",
+          "sha256": "55f40e5cebc39066a1638f3acb31ad7882beaeb03d7675e935f506af7d307cf2",
+          "size": 172626,
+          "released_at": "2026-12-12T21:05:38Z"
+        }
+      ]
     },
     {
       "name": "document",
@@ -188,7 +198,17 @@
       "author": "aleksclark",
       "homepage": "https://github.com/aleksclark/switchboard_plugins/tree/master/plugins/document",
       "license": "MIT",
-      "versions": []
+      "versions": [
+        {
+          "abi_min": 1,
+          "abi_max": 1,
+          "version": "2026.1212.2105",
+          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261212.210511/document.wasm",
+          "sha256": "98432e2037ba6bdbae25894279e7e4b496c60d165e6b05371ba30351145e1eba",
+          "size": 149889,
+          "released_at": "2026-12-12T21:05:38Z"
+        }
+      ]
     },
     {
       "name": "ebay",
@@ -196,7 +216,17 @@
       "author": "aleksclark",
       "homepage": "https://github.com/aleksclark/switchboard_plugins/tree/master/plugins/ebay",
       "license": "MIT",
-      "versions": []
+      "versions": [
+        {
+          "abi_min": 1,
+          "abi_max": 1,
+          "version": "2026.1212.2105",
+          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261212.210511/ebay.wasm",
+          "sha256": "6602fb93f53264f8f685b8daa93bf53117fe863e67f9cfa1e51a0296f80ba090",
+          "size": 215051,
+          "released_at": "2026-12-12T21:05:38Z"
+        }
+      ]
     },
     {
       "name": "amazonshop",
@@ -204,7 +234,17 @@
       "author": "aleksclark",
       "homepage": "https://github.com/aleksclark/switchboard_plugins/tree/master/plugins/amazonshop",
       "license": "MIT",
-      "versions": []
+      "versions": [
+        {
+          "abi_min": 1,
+          "abi_max": 1,
+          "version": "2026.1212.2105",
+          "url": "https://github.com/aleksclark/switchboard_plugins/releases/download/v20261212.210511/amazonshop.wasm",
+          "sha256": "f9173f5ebb33e91de390a0e2aace2b8441dcb2a5da8ff36c7dbb838af97cd1cd",
+          "size": 158920,
+          "released_at": "2026-12-12T21:05:38Z"
+        }
+      ]
     }
   ]
 }
