@@ -1,0 +1,1821 @@
+[
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Pin a note to an exact passage selector.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "body": {
+     "description": "Note text.",
+     "type": "string"
+    },
+    "revision_id": {
+     "description": "Immutable revision identifier.",
+     "type": "string"
+    },
+    "selector": {
+     "additionalProperties": false,
+     "properties": {
+      "anchor": {
+       "description": "Stable fragment anchor returned by read.",
+       "type": "string"
+      },
+      "end": {
+       "description": "Exclusive Unicode code point offset. Pair with start.",
+       "type": "integer"
+      },
+      "quote": {
+       "description": "Exact selected quotation.",
+       "type": "string"
+      },
+      "reader_version": {
+       "description": "Reader version that produced the selector.",
+       "type": "string"
+      },
+      "spine": {
+       "description": "Zero-based spine index.",
+       "type": "integer"
+      },
+      "start": {
+       "description": "Zero-based Unicode code point offset. Pair with end.",
+       "type": "integer"
+      }
+     },
+     "required": [
+      "spine"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "revision_id",
+    "selector",
+    "body"
+   ],
+   "type": "object"
+  },
+  "name": "annotate"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Cancel a pending import or retry a failed one. On a completed page, retry requeues only its failed figures and cancel stops its pending figures. Does not refresh completed local evidence.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "description": "cancel or retry.",
+     "enum": [
+      "cancel",
+      "retry"
+     ],
+     "type": "string"
+    },
+    "job_id": {
+     "description": "Import job identifier.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "job_id",
+    "action"
+   ],
+   "type": "object"
+  },
+  "name": "control_job"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Compact Library inventory across referenced files and stored material, ranked by relevance (title order when the query is empty), with coverage and next steps. Each item has a public kind (text, image, audio, unknown), optional form, format, capabilities, provenance and an exact locator for inspect/read/preview. Empty query is allowed. Reports vector_ready when an embedding provider and space are configured. Does not read originals, start jobs or call a model.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "availability": {
+     "description": "Optional current availability.",
+     "enum": [
+      "available",
+      "unavailable",
+      "unknown"
+     ],
+     "type": "string"
+    },
+    "form": {
+     "description": "Optional form refinement, e.g. map (an image) or definition (text).",
+     "enum": [
+      "book",
+      "article",
+      "definition",
+      "document",
+      "map"
+     ],
+     "type": "string"
+    },
+    "format": {
+     "description": "Optional representation format: epub, pdf, html, jpeg, png or an audio extension.",
+     "maxLength": 32,
+     "type": "string"
+    },
+    "kind": {
+     "description": "Optional public content kind: text, image, audio or unknown. Legacy values (book, article, definition, map, html, pdf) map onto kind, form and format.",
+     "enum": [
+      "text",
+      "image",
+      "audio",
+      "unknown",
+      "book",
+      "article",
+      "definition",
+      "map",
+      "html",
+      "pdf"
+     ],
+     "type": "string"
+    },
+    "limit": {
+     "default": 8,
+     "description": "Maximum items to return.",
+     "maximum": 20,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "offset": {
+     "description": "Zero-based result offset.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "provider": {
+     "description": "Optional content provider, distinct from transport origin.",
+     "enum": [
+      "filesystem",
+      "libgen",
+      "worldhistory",
+      "web",
+      "unknown"
+     ],
+     "type": "string"
+    },
+    "query": {
+     "description": "Optional metadata query. Empty lists compact inventory. Words match forgivingly (any word; more words, the phrase and titles rank higher); \"quoted phrases\" are required, -word excludes, OR joins alternatives.",
+     "type": "string"
+    },
+    "storage": {
+     "description": "Optional storage mode.",
+     "enum": [
+      "referenced",
+      "managed",
+      "unknown"
+     ],
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "name": "discover"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Merge, split, or correct a local work grouping without changing manager facts.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "description": "merge, split, or correct.",
+     "type": "string"
+    },
+    "author": {
+     "description": "Replacement author for correct; empty reverts.",
+     "type": "string"
+    },
+    "target_work_id": {
+     "description": "Destination group work identifier for merge.",
+     "type": "string"
+    },
+    "title": {
+     "description": "Replacement title for correct; empty reverts.",
+     "type": "string"
+    },
+    "work_id": {
+     "description": "Local work identifier.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "action",
+    "work_id"
+   ],
+   "type": "object"
+  },
+  "name": "edit_work"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Estimate vector indexing for one current revision from local normalized text. Never calls a model or starts a job.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "corpus": {
+     "description": "epub or evidence.",
+     "enum": [
+      "epub",
+      "evidence"
+     ],
+     "type": "string"
+    },
+    "revision_id": {
+     "description": "Immutable revision identifier.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "corpus",
+    "revision_id"
+   ],
+   "type": "object"
+  },
+  "name": "estimate"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Bounded passage search across selected EPUBs, selected referenced PDFs and stored text, ranked together. Default lexical. Returns exact locators for read/preview, coverage and has_more. Unindexed books are not searched. Use mode vector or hybrid only when discover reports vector_ready; listing never encodes a query.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "corpus": {
+     "description": "Optional store restriction. Not needed with revision_id, which identifies its store.",
+     "enum": [
+      "epub",
+      "evidence"
+     ],
+     "type": "string"
+    },
+    "limit": {
+     "description": "Maximum matches. Default 8, maximum 20.",
+     "maximum": 20,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "max_response_bytes": {
+     "description": "Response size bound. Default 16384, range 1024–65536.",
+     "maximum": 65536,
+     "minimum": 1024,
+     "type": "integer"
+    },
+    "mode": {
+     "description": "lexical (default), vector, or hybrid.",
+     "enum": [
+      "lexical",
+      "vector",
+      "hybrid"
+     ],
+     "type": "string"
+    },
+    "offset": {
+     "description": "Zero-based ranked match offset, at most 200.",
+     "maximum": 200,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "query": {
+     "description": "Required query, at most 1024 bytes. Words match forgivingly (any word; more words, the phrase and titles rank higher); \"quoted phrases\" are required, -word excludes, OR joins alternatives.",
+     "maxLength": 1024,
+     "type": "string"
+    },
+    "revision_id": {
+     "description": "Optional exact revision to search within.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "query"
+   ],
+   "type": "object"
+  },
+  "name": "explore"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Retrieve one saved collection.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "description": "Collection identifier.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "name": "get_collection"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Read one import job by identifier, including next_at when waiting and figure progress for a page that requested figures.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "job_id": {
+     "description": "Import job identifier.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "job_id"
+   ],
+   "type": "object"
+  },
+  "name": "get_job"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Report rolling article and media allowances, stored bytes, and whether managed ingest is enabled.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  },
+  "name": "import_status"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Report or control explicit selected-text indexing for one current EPUB or readable referenced PDF revision. reindex rebuilds that one revision with the current reader beside the retained passages and swaps only when complete; regenerate_legacy re-derives legacy OCR verification text (frozen first reader) for old OCR citations without changing the live passages.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "description": "status, start, retry, reindex, regenerate_legacy, cancel, or purge.",
+     "type": "string"
+    },
+    "revision_id": {
+     "description": "Immutable revision identifier.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "revision_id",
+    "action"
+   ],
+   "type": "object"
+  },
+  "name": "index_book"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Report or control explicit vector indexing for one current revision. start requires positive max_input_bytes and max_chunks. Does not start EPUB text indexing.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "description": "status, start, cancel, or purge.",
+     "enum": [
+      "status",
+      "start",
+      "cancel",
+      "purge"
+     ],
+     "type": "string"
+    },
+    "corpus": {
+     "description": "epub or evidence.",
+     "enum": [
+      "epub",
+      "evidence"
+     ],
+     "type": "string"
+    },
+    "max_chunks": {
+     "description": "Required with start. Maximum 4096.",
+     "maximum": 4096,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "max_input_bytes": {
+     "description": "Required with start. Maximum 8388608.",
+     "maximum": 8388608,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "revision_id": {
+     "description": "Immutable revision identifier.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "corpus",
+    "revision_id",
+    "action"
+   ],
+   "type": "object"
+  },
+  "name": "index_revision"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Inspect one exact revision from any store: a referenced file (item and pinned annotations) or stored material (paged outline under evidence). Always returns the shared library projection with kind, form, format, capabilities, provenance and locator.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "limit": {
+     "description": "Stored material: maximum outline blocks. Default 20, maximum 50.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "offset": {
+     "description": "Stored material: zero-based outline offset.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "revision_id": {
+     "description": "Immutable revision identifier.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "revision_id"
+   ],
+   "type": "object"
+  },
+  "name": "inspect"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Page ordered blocks for one evidence revision. Figure references may be pending.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "limit": {
+     "description": "Maximum blocks to return. Default 20, maximum 50.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "offset": {
+     "description": "Zero-based block offset.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "revision_id": {
+     "description": "Immutable evidence revision identifier.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "revision_id"
+   ],
+   "type": "object"
+  },
+  "name": "inspect_evidence"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": true,
+   "readOnlyHint": false
+  },
+  "description": "Schedule one approved public HTML directory capture. It does not follow links. Wait for completion, then list_links with the resulting revision_id.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "refresh": {
+     "description": "Request a new capture instead of reusing a completed local revision.",
+     "type": "boolean"
+    },
+    "request_id": {
+     "description": "Opaque identifier used to deduplicate the capture request.",
+     "type": "string"
+    },
+    "url": {
+     "description": "Approved public HTML directory URL.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "url"
+   ],
+   "type": "object"
+  },
+  "name": "inspect_web"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Page explicit import jobs. Waiting is distinct from failure.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "limit": {
+     "description": "Maximum jobs to return. Default 20, maximum 50.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "offset": {
+     "description": "Zero-based job offset.",
+     "minimum": 0,
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  },
+  "name": "list_imports"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Page eligible current EPUBs and readable referenced PDFs, or retained index jobs, in the configured roots.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "filter": {
+     "description": "eligible, jobs, or stale.",
+     "type": "string"
+    },
+    "limit": {
+     "description": "Maximum items to return.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "offset": {
+     "description": "Zero-based result offset.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "query": {
+     "description": "Optional title substring.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "name": "list_index"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Page the approved links in a captured public HTML directory revision. This is local-only.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "limit": {
+     "description": "Maximum links to return. Default 20, maximum 50.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "offset": {
+     "description": "Zero-based link block offset.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "revision_id": {
+     "description": "Pinned directory revision identifier.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "revision_id"
+   ],
+   "type": "object"
+  },
+  "name": "list_links"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "List server-owned acquisition/discovery providers, supported kinds, readiness, safe configuration summaries, quotas and actual execution surfaces. Read-only; never starts a job, probes a publisher or exposes paths/secrets.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "limit": {
+     "description": "Maximum providers to return. Default 20, maximum 50.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "offset": {
+     "description": "Zero-based provider offset.",
+     "minimum": 0,
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  },
+  "name": "list_providers"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Check bounded local publication, job and search status. Managed object availability is a filesystem observation, not a digest verification. No repair, scan, fetch or inference.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "limit": {
+     "default": 20,
+     "maximum": 20,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "missing_only": {
+     "description": "Only current managed revisions with missing lexical rows.",
+     "type": "boolean"
+    },
+    "offset": {
+     "minimum": 0,
+     "type": "integer"
+    },
+    "scope": {
+     "default": "managed",
+     "enum": [
+      "managed",
+      "referenced"
+     ],
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "name": "list_reconciliation"
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Recheck, scan, refresh, or pause a provisioned logical leaf. Does not accept paths, URLs, or keys.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "description": "recheck, scan, refresh, pause_discovery, resume_discovery, pause_sync, or resume_sync.",
+     "type": "string"
+    },
+    "root_id": {
+     "description": "Logical root identifier.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "action"
+   ],
+   "type": "object"
+  },
+  "name": "manage_source"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Read the zero-based spine outline of one revision. A readable referenced PDF lists one part per physical page (spine = page - 1).",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "revision_id": {
+     "description": "Immutable revision identifier.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "revision_id"
+   ],
+   "type": "object"
+  },
+  "name": "outline"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Render a bounded derived JPEG preview of one exact stored image (optional normalized region) or PDF page, with a structured citation. Pass a locator unchanged or revision_id with region or pdf_page. Referenced files have no preview.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "locator": {
+     "additionalProperties": false,
+     "description": "Exact locator returned by discover, explore, inspect or read.",
+     "properties": {
+      "block": {
+       "description": "Zero-based stored text block.",
+       "type": "integer"
+      },
+      "digest": {
+       "description": "Stored material digest to verify.",
+       "type": "string"
+      },
+      "end": {
+       "description": "Exclusive Unicode code point offset.",
+       "type": "integer"
+      },
+      "epub": {
+       "additionalProperties": false,
+       "properties": {
+        "anchor": {
+         "description": "Stable fragment anchor returned by read.",
+         "type": "string"
+        },
+        "end": {
+         "description": "Exclusive Unicode code point offset. Pair with start.",
+         "type": "integer"
+        },
+        "quote": {
+         "description": "Exact selected quotation.",
+         "type": "string"
+        },
+        "reader_version": {
+         "description": "Reader version that produced the selector.",
+         "type": "string"
+        },
+        "spine": {
+         "description": "Zero-based spine index.",
+         "type": "integer"
+        },
+        "start": {
+         "description": "Zero-based Unicode code point offset. Pair with end.",
+         "type": "integer"
+        }
+       },
+       "required": [
+        "spine"
+       ],
+       "type": "object"
+      },
+      "pdf_page": {
+       "description": "One-based PDF page (preview).",
+       "maximum": 4096,
+       "minimum": 1,
+       "type": "integer"
+      },
+      "reader_version": {
+       "description": "Reader version to verify.",
+       "type": "string"
+      },
+      "region": {
+       "additionalProperties": false,
+       "properties": {
+        "height": {
+         "exclusiveMinimum": 0,
+         "maximum": 1,
+         "type": "number"
+        },
+        "width": {
+         "exclusiveMinimum": 0,
+         "maximum": 1,
+         "type": "number"
+        },
+        "x": {
+         "maximum": 1,
+         "minimum": 0,
+         "type": "number"
+        },
+        "y": {
+         "maximum": 1,
+         "minimum": 0,
+         "type": "number"
+        }
+       },
+       "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+       ],
+       "type": "object"
+      },
+      "revision_id": {
+       "description": "Immutable revision identifier.",
+       "type": "string"
+      },
+      "start": {
+       "description": "Zero-based Unicode code point offset.",
+       "type": "integer"
+      }
+     },
+     "required": [
+      "revision_id"
+     ],
+     "type": "object"
+    },
+    "pdf_page": {
+     "description": "One-based PDF page.",
+     "maximum": 4096,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "region": {
+     "additionalProperties": false,
+     "properties": {
+      "height": {
+       "exclusiveMinimum": 0,
+       "maximum": 1,
+       "type": "number"
+      },
+      "width": {
+       "exclusiveMinimum": 0,
+       "maximum": 1,
+       "type": "number"
+      },
+      "x": {
+       "maximum": 1,
+       "minimum": 0,
+       "type": "number"
+      },
+      "y": {
+       "maximum": 1,
+       "minimum": 0,
+       "type": "number"
+      }
+     },
+     "required": [
+      "x",
+      "y",
+      "width",
+      "height"
+     ],
+     "type": "object"
+    },
+    "revision_id": {
+     "description": "Immutable revision identifier. Optional when locator is given.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "name": "preview"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Return a derived JPEG preview of stored media. Cite the illustration revision, not the article.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "pdf_page": {
+     "description": "One-based PDF page to render. Mutually exclusive with region.",
+     "maximum": 4096,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "region": {
+     "additionalProperties": false,
+     "description": "Normalized crop rectangle inside the unit square. Omit for the full uncropped preview.",
+     "properties": {
+      "height": {
+       "description": "Height in unit coordinates.",
+       "exclusiveMinimum": 0,
+       "maximum": 1,
+       "type": "number"
+      },
+      "width": {
+       "description": "Width in unit coordinates.",
+       "exclusiveMinimum": 0,
+       "maximum": 1,
+       "type": "number"
+      },
+      "x": {
+       "description": "Left edge in unit coordinates.",
+       "maximum": 1,
+       "minimum": 0,
+       "type": "number"
+      },
+      "y": {
+       "description": "Top edge in unit coordinates.",
+       "maximum": 1,
+       "minimum": 0,
+       "type": "number"
+      }
+     },
+     "required": [
+      "x",
+      "y",
+      "width",
+      "height"
+     ],
+     "type": "object"
+    },
+    "revision_id": {
+     "description": "Immutable evidence revision identifier.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "revision_id"
+   ],
+   "type": "object"
+  },
+  "name": "preview_evidence"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Read bounded text from one exact revision in any store: an EPUB spine position (a referenced PDF page when a PDF reader is configured), or a stored text block with optional Unicode [start,end). Pass a locator returned by discover or explore unchanged; digest, reader version and quotes are checked. A locator read returns at most 2048 code points: the selection with surrounding context (window.selection_start/end locate it in text) or, without a selection, one page with window.next_offset. The returned locator stays the citation.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "block": {
+     "description": "Stored text: zero-based block.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "end": {
+     "description": "Stored text: exclusive offset; 0 reads the bounded remainder.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "locator": {
+     "additionalProperties": false,
+     "description": "Exact locator returned by discover, explore, inspect or read.",
+     "properties": {
+      "block": {
+       "description": "Zero-based stored text block.",
+       "type": "integer"
+      },
+      "digest": {
+       "description": "Stored material digest to verify.",
+       "type": "string"
+      },
+      "end": {
+       "description": "Exclusive Unicode code point offset.",
+       "type": "integer"
+      },
+      "epub": {
+       "additionalProperties": false,
+       "properties": {
+        "anchor": {
+         "description": "Stable fragment anchor returned by read.",
+         "type": "string"
+        },
+        "end": {
+         "description": "Exclusive Unicode code point offset. Pair with start.",
+         "type": "integer"
+        },
+        "quote": {
+         "description": "Exact selected quotation.",
+         "type": "string"
+        },
+        "reader_version": {
+         "description": "Reader version that produced the selector.",
+         "type": "string"
+        },
+        "spine": {
+         "description": "Zero-based spine index.",
+         "type": "integer"
+        },
+        "start": {
+         "description": "Zero-based Unicode code point offset. Pair with end.",
+         "type": "integer"
+        }
+       },
+       "required": [
+        "spine"
+       ],
+       "type": "object"
+      },
+      "pdf_page": {
+       "description": "One-based PDF page (preview).",
+       "maximum": 4096,
+       "minimum": 1,
+       "type": "integer"
+      },
+      "reader_version": {
+       "description": "Reader version to verify.",
+       "type": "string"
+      },
+      "region": {
+       "additionalProperties": false,
+       "properties": {
+        "height": {
+         "exclusiveMinimum": 0,
+         "maximum": 1,
+         "type": "number"
+        },
+        "width": {
+         "exclusiveMinimum": 0,
+         "maximum": 1,
+         "type": "number"
+        },
+        "x": {
+         "maximum": 1,
+         "minimum": 0,
+         "type": "number"
+        },
+        "y": {
+         "maximum": 1,
+         "minimum": 0,
+         "type": "number"
+        }
+       },
+       "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+       ],
+       "type": "object"
+      },
+      "revision_id": {
+       "description": "Immutable revision identifier.",
+       "type": "string"
+      },
+      "start": {
+       "description": "Zero-based Unicode code point offset.",
+       "type": "integer"
+      }
+     },
+     "required": [
+      "revision_id"
+     ],
+     "type": "object"
+    },
+    "offset": {
+     "description": "Page a read without a selection from this Unicode code point offset (window.next_offset); returns a bounded excerpt.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "revision_id": {
+     "description": "Immutable revision identifier. Optional when locator is given.",
+     "type": "string"
+    },
+    "spine": {
+     "description": "EPUB: zero-based spine index.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "start": {
+     "description": "Stored text: zero-based Unicode code point offset.",
+     "minimum": 0,
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  },
+  "name": "read"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Read a bounded Unicode excerpt from one evidence revision. Zero end means a bounded remainder.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "block": {
+     "description": "Zero-based block index.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "end": {
+     "description": "Exclusive Unicode offset. Zero means a bounded remainder.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "revision_id": {
+     "description": "Immutable evidence revision identifier.",
+     "type": "string"
+    },
+    "start": {
+     "description": "Zero-based Unicode offset.",
+     "minimum": 0,
+     "type": "integer"
+    }
+   },
+   "required": [
+    "revision_id"
+   ],
+   "type": "object"
+  },
+  "name": "read_evidence"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Return a metadata-stripped image/map rendition for explicit editor import. Requires the exact managed revision_id and original digest from inspect_evidence/search_evidence. Never a preview, crop, URL fetch or raw original-byte export. The rendition is at most 2 MiB so base64 transport stays below the 4 MiB MCP response bound. Optional max_side/max_pixels request an aspect-preserving bounded derivative; original_width/original_height identify the verified source dimensions. Read-only service capability; do not expose this as a model browsing tool.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "digest": {
+     "description": "Exact original-byte digest from inspect_evidence/search_evidence.",
+     "type": "string"
+    },
+    "max_pixels": {
+     "description": "Optional maximum delivered width*height in pixels; preserves aspect ratio.",
+     "maximum": 40000000,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "max_side": {
+     "description": "Optional maximum delivered width/height in pixels; never upscales.",
+     "maximum": 10000,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "revision_id": {
+     "description": "Exact immutable managed raster revision identifier.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "revision_id",
+    "digest"
+   ],
+   "type": "object"
+  },
+  "name": "read_original"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Restore missing lexical rows for one exact current managed text revision from verified retained objects. No fetch, acquisition, quota charge or citation change.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "revision_id": {
+     "pattern": "^rev_[0-9a-f]{64}$",
+     "type": "string"
+    }
+   },
+   "required": [
+    "revision_id"
+   ],
+   "type": "object"
+  },
+  "name": "rebuild_evidence_index"
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Explicitly derive a new local revision: a cleaned article from retained normalized data, or a berea-pdf/2 layout reading of a retained berea-pdf/1 managed PDF original. Never fetches or reacquires and keeps old revisions/pins resolvable.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "revision_id": {
+     "description": "Older article or managed PDF revision to re-read locally.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "revision_id"
+   ],
+   "type": "object"
+  },
+  "name": "reextract_evidence"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Resolve current evidence for one exact revision without exposing paths. Referenced files report provisional, changed or unavailable; stored material reports stored when its exact record exists.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "revision_id": {
+     "description": "Immutable revision identifier.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "revision_id"
+   ],
+   "type": "object"
+  },
+  "name": "resolve"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Save an ordered collection of catalog passages and managed evidence pins.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "entries": {
+     "description": "Ordered catalog or typed managed references.",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "managed": {
+        "additionalProperties": false,
+        "properties": {
+         "block": {
+          "description": "Zero-based managed text block.",
+          "type": "integer"
+         },
+         "end": {
+          "description": "Exclusive Unicode code point offset. Pair with start.",
+          "type": "integer"
+         },
+         "pdf_page": {
+          "description": "One-based PDF page for a page preview pin.",
+          "maximum": 4096,
+          "minimum": 1,
+          "type": "integer"
+         },
+         "region": {
+          "additionalProperties": false,
+          "properties": {
+           "height": {
+            "exclusiveMinimum": 0,
+            "maximum": 1,
+            "type": "number"
+           },
+           "width": {
+            "exclusiveMinimum": 0,
+            "maximum": 1,
+            "type": "number"
+           },
+           "x": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+           },
+           "y": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+           }
+          },
+          "required": [
+           "x",
+           "y",
+           "width",
+           "height"
+          ],
+          "type": "object"
+         },
+         "start": {
+          "description": "Zero-based Unicode code point offset. Pair with end.",
+          "type": "integer"
+         }
+        },
+        "type": "object"
+       },
+       "revision_id": {
+        "description": "Immutable revision identifier.",
+        "type": "string"
+       },
+       "selector": {
+        "additionalProperties": false,
+        "properties": {
+         "anchor": {
+          "description": "Stable fragment anchor returned by read.",
+          "type": "string"
+         },
+         "end": {
+          "description": "Exclusive Unicode code point offset. Pair with start.",
+          "type": "integer"
+         },
+         "quote": {
+          "description": "Exact selected quotation.",
+          "type": "string"
+         },
+         "reader_version": {
+          "description": "Reader version that produced the selector.",
+          "type": "string"
+         },
+         "spine": {
+          "description": "Zero-based spine index.",
+          "type": "integer"
+         },
+         "start": {
+          "description": "Zero-based Unicode code point offset. Pair with end.",
+          "type": "integer"
+         }
+        },
+        "required": [
+         "spine"
+        ],
+        "type": "object"
+       },
+       "target_type": {
+        "description": "Omitted for legacy catalog entries.",
+        "enum": [
+         "catalog",
+         "managed"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "revision_id"
+      ],
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "title": {
+     "description": "Collection title.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "title",
+    "entries"
+   ],
+   "type": "object"
+  },
+  "name": "save_collection"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Search bibliographic metadata and return compact paginated revisions.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "author": {
+     "description": "Exact author name, compared without case.",
+     "type": "string"
+    },
+    "availability": {
+     "description": "Current source availability.",
+     "enum": [
+      "available",
+      "unavailable",
+      "unknown"
+     ],
+     "type": "string"
+    },
+    "form": {
+     "description": "Optional form refinement; catalog works are books.",
+     "enum": [
+      "book",
+      "article",
+      "definition",
+      "document",
+      "map"
+     ],
+     "type": "string"
+    },
+    "format": {
+     "description": "Lowercase file extension without a leading dot.",
+     "type": "string"
+    },
+    "kind": {
+     "description": "Public content kind (text, audio, image, unknown) or a legacy kind.",
+     "enum": [
+      "text",
+      "image",
+      "audio",
+      "unknown",
+      "book",
+      "article",
+      "definition",
+      "map",
+      "html",
+      "pdf"
+     ],
+     "type": "string"
+    },
+    "limit": {
+     "description": "Maximum items to return.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "offset": {
+     "description": "Zero-based result offset.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "provider": {
+     "description": "Content provider, distinct from transport origin.",
+     "enum": [
+      "filesystem",
+      "libgen",
+      "worldhistory",
+      "web",
+      "unknown"
+     ],
+     "type": "string"
+    },
+    "query": {
+     "description": "Metadata search query. Words match forgivingly (any word; with sort relevance, more words, the phrase and titles rank higher); \"quoted phrases\" are required, -word excludes, OR joins alternatives.",
+     "type": "string"
+    },
+    "series": {
+     "description": "Exact series name, compared without case.",
+     "type": "string"
+    },
+    "sort": {
+     "description": "Order results by title, author, series, or relevance.",
+     "type": "string"
+    },
+    "storage": {
+     "description": "Storage mode.",
+     "enum": [
+      "referenced",
+      "managed",
+      "unknown"
+     ],
+     "type": "string"
+    }
+   },
+   "required": [
+    "query"
+   ],
+   "type": "object"
+  },
+  "name": "search"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": true,
+   "readOnlyHint": true
+  },
+  "description": "Send query to one enabled remote catalog. Returns untrusted descriptive metadata only. Select a candidate_id with submit_import mode ingest; never downloads on search.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "page": {
+     "maximum": 40,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "provider": {
+     "type": "string"
+    },
+    "query": {
+     "maxLength": 512,
+     "type": "string"
+    }
+   },
+   "required": [
+    "provider",
+    "query"
+   ],
+   "type": "object"
+  },
+  "name": "search_catalog"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Search locally stored evidence by bounded lexical text or exact PDF/HTML node identifier. Never starts a remote fetch.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "availability": {
+     "description": "Optional current availability.",
+     "enum": [
+      "available",
+      "unavailable",
+      "unknown"
+     ],
+     "type": "string"
+    },
+    "identifier": {
+     "description": "Optional exact printed node identifier, such as 6.13; kept as text.",
+     "type": "string"
+    },
+    "kind": {
+     "description": "Optional evidence kind.",
+     "enum": [
+      "article",
+      "definition",
+      "image",
+      "map",
+      "html",
+      "pdf",
+      "unknown"
+     ],
+     "type": "string"
+    },
+    "limit": {
+     "description": "Maximum items to return. Default 20, maximum 50.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "offset": {
+     "description": "Zero-based result offset.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "provider": {
+     "description": "Optional content provider, distinct from transport origin.",
+     "enum": [
+      "filesystem",
+      "worldhistory",
+      "web",
+      "unknown"
+     ],
+     "type": "string"
+    },
+    "query": {
+     "description": "Optional lexical query over titles, credits, captions, headings, and body. Words match forgivingly (any word; more words, the phrase and titles rank higher); \"quoted phrases\" are required, -word excludes, OR joins alternatives.",
+     "type": "string"
+    },
+    "revision_id": {
+     "description": "Optional exact evidence revision identifier.",
+     "type": "string"
+    },
+    "source_id": {
+     "description": "Exact stable source identifier.",
+     "type": "string"
+    },
+    "storage": {
+     "description": "Optional storage mode.",
+     "enum": [
+      "referenced",
+      "managed",
+      "unknown"
+     ],
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "name": "search_evidence"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Search quoted phrases and keywords in explicitly indexed current EPUB and referenced PDF revisions.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "limit": {
+     "description": "Maximum items to return.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "offset": {
+     "description": "Zero-based result offset.",
+     "minimum": 0,
+     "type": "integer"
+    },
+    "query": {
+     "description": "Nonblank phrase or word query. Words match forgivingly (any word; more words, the phrase and titles rank higher); \"quoted phrases\" are required, -word excludes, OR joins alternatives.",
+     "type": "string"
+    },
+    "revision_id": {
+     "description": "Optional revision to search within.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "query"
+   ],
+   "type": "object"
+  },
+  "name": "search_passages"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Change one installation-wide rolling 60-minute acquisition limit. Use the provider ID, quota key, maximum and current limit from list_providers. Existing usage and holds are preserved.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "bucket": {
+     "type": "string"
+    },
+    "expected_limit": {
+     "minimum": 1,
+     "type": "integer"
+    },
+    "limit": {
+     "minimum": 1,
+     "type": "integer"
+    },
+    "provider": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "provider",
+    "bucket",
+    "limit",
+    "expected_limit"
+   ],
+   "type": "object"
+  },
+  "name": "set_acquisition_quota"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Report selected source availability, item count and referenced bytes.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  },
+  "name": "source_status"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": true,
+   "readOnlyHint": false
+  },
+  "description": "Ingest one search_catalog candidate_id with mode ingest, register or ingest approved sources by URL, or select links by directory_revision_id and link_positions. Reference stores addresses without fetching. Ingest of an article or approved web page also queues its approved figures unless include_figures is false.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "oneOf": [
+    {
+     "required": [
+      "urls"
+     ]
+    },
+    {
+     "required": [
+      "directory_revision_id",
+      "link_positions"
+     ]
+    },
+    {
+     "required": [
+      "provider_id",
+      "target_id"
+     ]
+    }
+   ],
+   "properties": {
+    "candidate_id": {
+     "description": "Exact candidate_id from search_catalog. Use alone with mode ingest.",
+     "type": "string"
+    },
+    "directory_revision_id": {
+     "description": "Pinned captured HTML directory revision containing the links to select.",
+     "type": "string"
+    },
+    "include_figures": {
+     "description": "Defaults to true for ingest: storing a World History Encyclopedia article or approved public web page also queues its approved embedded figures, each in its own quota slot. Pass false to store only the page. Reference never fetches figures; true is only valid with ingest.",
+     "type": "boolean"
+    },
+    "link_positions": {
+     "description": "Unique zero-based link block positions in directory_revision_id.",
+     "items": {
+      "maximum": 4095,
+      "minimum": 0,
+      "type": "integer"
+     },
+     "maxItems": 64,
+     "minItems": 1,
+     "type": "array"
+    },
+    "mode": {
+     "description": "reference records addresses without fetching. ingest stores local evidence.",
+     "enum": [
+      "reference",
+      "ingest"
+     ],
+     "examples": [
+      "reference"
+     ],
+     "type": "string"
+    },
+    "provider_id": {
+     "description": "Provider id from list_providers for a server-owned target_id.",
+     "type": "string"
+    },
+    "refresh": {
+     "description": "Request a new remote attempt for an already stored item. Only valid with ingest.",
+     "type": "boolean"
+    },
+    "request_id": {
+     "description": "Opaque identifier used to deduplicate a submission.",
+     "type": "string"
+    },
+    "target_id": {
+     "description": "Exact reviewed target id advertised by list_providers targets[].target_id. Use with provider_id, mode ingest or reference, and no URL.",
+     "type": "string"
+    },
+    "urls": {
+     "description": "Existing source addresses to register or ingest.",
+     "examples": [
+      [
+       "https://www.worldhistory.org/image/12990/map-of-ancient-egypt/"
+      ]
+     ],
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 64,
+     "minItems": 1,
+     "type": "array"
+    }
+   },
+   "required": [
+    "mode"
+   ],
+   "type": "object"
+  },
+  "name": "submit_import"
+ }
+]

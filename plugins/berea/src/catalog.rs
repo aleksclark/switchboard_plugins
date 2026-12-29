@@ -1,0 +1,280 @@
+//! Berea's full MCP tool catalog, embedded from `catalog.json`, and the
+//! translation between Switchboard's flat string parameters and Berea's typed
+//! JSON Schemas.
+
+use serde::Deserialize;
+use serde_json::{Map, Value};
+use std::collections::HashMap;
+use std::sync::OnceLock;
+use switchboard_guest_sdk::ToolDefinition;
+
+pub const PREFIX: &str = "berea_";
+
+/// Tool whose description carries Switchboard's "Start here" wayfinding.
+const ENTRY_POINT: &str = "discover";
+
+/// Operations Berea marks as service capabilities that must not be offered as
+/// model browsing tools (`read_original`: editor import of full renditions).
+const EXCLUDED: &[&str] = &["read_original"];
+
+#[derive(Deserialize)]
+pub struct Tool {
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(rename = "inputSchema", default)]
+    pub input_schema: Value,
+    #[serde(default)]
+    pub annotations: Annotations,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Annotations {
+    #[serde(default)]
+    pub read_only_hint: bool,
+    #[serde(default)]
+    pub destructive_hint: bool,
+}
+
+pub fn tools() -> &'static [Tool] {
+    static CATALOG: OnceLock<Vec<Tool>> = OnceLock::new();
+    CATALOG.get_or_init(|| {
+        let mut tools: Vec<Tool> =
+            serde_json::from_str(include_str!("../catalog.json")).unwrap_or_default();
+        tools.retain(|t| !EXCLUDED.contains(&t.name.as_str()));
+        tools
+    })
+}
+
+/// Look up a Berea operation by its Switchboard tool name (`berea_<op>`).
+pub fn find(tool_name: &str) -> Option<&'static Tool> {
+    let op = tool_name.strip_prefix(PREFIX)?;
+    tools().iter().find(|t| t.name == op)
+}
+
+pub fn tool_definitions() -> Vec<ToolDefinition> {
+    tools().iter().map(definition).collect()
+}
+
+fn definition(tool: &Tool) -> ToolDefinition {
+    let schema = &tool.input_schema;
+    let mut description = String::new();
+    if tool.name == ENTRY_POINT {
+        description.push_str(
+            "Start here: find books, audiobooks and stored evidence in the Berea private library. \
+             Pass a returned revision_id or locator to berea_read, berea_inspect or berea_outline. ",
+        );
+    }
+    description.push_str(tool.description.trim());
+    let effect = match (
+        tool.annotations.read_only_hint,
+        tool.annotations.destructive_hint,
+    ) {
+        (true, _) => " [read-only]",
+        (false, true) => " [write, destructive]",
+        (false, false) => " [write]",
+    };
+    description.push_str(effect);
+
+    let parameters = properties(schema)
+        .map(|props| {
+            props
+                .iter()
+                .map(|(name, prop)| (name.clone(), describe_param(prop)))
+                .collect()
+        })
+        .unwrap_or_default();
+    ToolDefinition {
+        name: format!("{PREFIX}{}", tool.name),
+        description,
+        parameters,
+        required: required(schema),
+    }
+}
+
+fn properties(schema: &Value) -> Option<&Map<String, Value>> {
+    schema.get("properties").and_then(Value::as_object)
+}
+
+fn required(schema: &Value) -> Vec<String> {
+    schema
+        .get("required")
+        .and_then(Value::as_array)
+        .map(|r| {
+            r.iter()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn type_of(schema: &Value) -> &str {
+    schema.get("type").and_then(Value::as_str).unwrap_or("")
+}
+
+/// One line per parameter: type, allowed values, Berea's description and, for
+/// structured values, the expected JSON shape.
+fn describe_param(prop: &Value) -> String {
+    let ty = type_of(prop);
+    let mut out = match ty {
+        "object" => "JSON object".to_string(),
+        "array" => "JSON array".to_string(),
+        "" => "value".to_string(),
+        other => other.to_string(),
+    };
+    if let Some(values) = enum_values(prop) {
+        out.push_str(&format!(", one of: {values}"));
+    }
+    if let Some(desc) = prop.get("description").and_then(Value::as_str) {
+        out.push_str(". ");
+        out.push_str(desc.trim());
+    }
+    if matches!(ty, "object" | "array") {
+        out.push_str(" Shape: ");
+        out.push_str(&shape(prop, 0));
+    }
+    out
+}
+
+fn enum_values(prop: &Value) -> Option<String> {
+    let values = prop.get("enum")?.as_array()?;
+    let rendered: Vec<String> = values
+        .iter()
+        .map(|v| {
+            v.as_str()
+                .map(String::from)
+                .unwrap_or_else(|| v.to_string())
+        })
+        .collect();
+    Some(rendered.join("|"))
+}
+
+/// Compact, human-readable rendering of a JSON Schema's structure.
+fn shape(schema: &Value, depth: usize) -> String {
+    if depth > 4 {
+        return "…".into();
+    }
+    match type_of(schema) {
+        "object" => {
+            let req = required(schema);
+            let fields: Vec<String> = properties(schema)
+                .map(|props| {
+                    props
+                        .iter()
+                        .map(|(name, prop)| {
+                            let mark = if req.contains(name) { "" } else { "?" };
+                            format!("{name}{mark}: {}", shape(prop, depth + 1))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            format!("{{{}}}", fields.join(", "))
+        }
+        "array" => format!(
+            "[{}]",
+            schema
+                .get("items")
+                .map(|items| shape(items, depth + 1))
+                .unwrap_or_else(|| "any".into())
+        ),
+        "" => "any".into(),
+        other => match enum_values(schema) {
+            Some(values) => values,
+            None => other.into(),
+        },
+    }
+}
+
+/// Coerce Switchboard's loosely typed arguments into the JSON types Berea's
+/// strict schemas expect. Agents frequently send numbers, booleans and
+/// structured values as strings; Berea itself validates everything else.
+pub fn coerce_args(
+    tool: &Tool,
+    args: HashMap<String, Value>,
+) -> Result<Map<String, Value>, String> {
+    let props = properties(&tool.input_schema);
+    let mut out = Map::new();
+    for (name, value) in args {
+        if value.is_null() {
+            continue;
+        }
+        let value = match props.and_then(|p| p.get(&name)) {
+            Some(prop) => coerce(prop, value).map_err(|e| format!("argument {name}: {e}"))?,
+            None => value,
+        };
+        out.insert(name, value);
+    }
+    Ok(out)
+}
+
+fn coerce(schema: &Value, value: Value) -> Result<Value, String> {
+    let ty = type_of(schema);
+    let text = match value {
+        Value::String(text) => text,
+        Value::Object(map) if ty == "object" => {
+            return coerce_object(schema, map).map(Value::Object)
+        }
+        Value::Array(items) if ty == "array" => {
+            return coerce_array(schema, items).map(Value::Array)
+        }
+        other => return Ok(other),
+    };
+    let trimmed = text.trim();
+    match ty {
+        "integer" => trimmed
+            .parse::<i64>()
+            .map(Value::from)
+            .map_err(|_| "expected an integer".into()),
+        "number" => trimmed
+            .parse::<f64>()
+            .ok()
+            .and_then(serde_json::Number::from_f64)
+            .map(Value::Number)
+            .ok_or_else(|| "expected a number".into()),
+        "boolean" => match trimmed.to_ascii_lowercase().as_str() {
+            "true" => Ok(Value::Bool(true)),
+            "false" => Ok(Value::Bool(false)),
+            _ => Err("expected true or false".into()),
+        },
+        "object" => match serde_json::from_str(trimmed) {
+            Ok(parsed @ Value::Object(_)) => coerce(schema, parsed),
+            _ => Err("expected a JSON object".into()),
+        },
+        "array" => {
+            let item_type = type_of(schema.get("items").unwrap_or(&Value::Null));
+            match serde_json::from_str(trimmed) {
+                Ok(parsed @ Value::Array(_)) => coerce(schema, parsed),
+                // A bare scalar means a one-element array, e.g. one position.
+                Ok(parsed) if !matches!(parsed, Value::Object(_)) && item_type != "object" => {
+                    coerce(schema, Value::Array(vec![parsed]))
+                }
+                // A plain string for a string array means one element, e.g. one URL.
+                Err(_) if item_type == "string" => Ok(Value::Array(vec![Value::String(text)])),
+                _ => Err("expected a JSON array".into()),
+            }
+        }
+        _ => Ok(Value::String(text)),
+    }
+}
+
+fn coerce_object(schema: &Value, map: Map<String, Value>) -> Result<Map<String, Value>, String> {
+    let props = properties(schema);
+    map.into_iter()
+        .filter(|(_, v)| !v.is_null())
+        .map(|(k, v)| {
+            let v = match props.and_then(|p| p.get(&k)) {
+                Some(prop) => coerce(prop, v).map_err(|e| format!("{k}: {e}"))?,
+                None => v,
+            };
+            Ok((k, v))
+        })
+        .collect()
+}
+
+fn coerce_array(schema: &Value, items: Vec<Value>) -> Result<Vec<Value>, String> {
+    match schema.get("items") {
+        Some(item_schema) => items.into_iter().map(|v| coerce(item_schema, v)).collect(),
+        None => Ok(items),
+    }
+}
