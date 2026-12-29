@@ -50,7 +50,7 @@ jobs:
 
       - name: Test plugins
         run: |
-          cargo fmt -p primer-wasm -p platen-wasm -p search-wasm -p document-wasm -p ebay-wasm -p amazonshop-wasm --check
+          cargo fmt -p primer-wasm -p platen-wasm -p search-wasm -p document-wasm -p ebay-wasm -p amazonshop-wasm -p berea-wasm --check
           cargo test --workspace --locked
 
       - name: Build all plugins
@@ -72,7 +72,7 @@ jobs:
             test "$(target/local/wasm-debug "$file" name)" = "$(basename "$file" .wasm)"
           done
 
-      - name: Verify Primer, search and eBay through WASM exports
+      - name: Verify Primer, search, eBay and Berea through WASM exports
         run: go -C tools/wasm-debug test -race -count=1 ./...
 
       - name: Test document reader and WASM with sandboxed PDF fixtures

@@ -245,6 +245,14 @@
           "released_at": "2026-12-12T21:05:38Z"
         }
       ]
+    },
+    {
+      "name": "berea",
+      "description": "Berea private library — discover, read, cite and annotate books, audiobooks and stored evidence via Berea's native MCP endpoint",
+      "author": "aleksclark",
+      "homepage": "https://github.com/aleksclark/switchboard_plugins/tree/master/plugins/berea",
+      "license": "MIT",
+      "versions": []
     }
   ]
 }

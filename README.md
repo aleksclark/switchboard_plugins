@@ -18,6 +18,7 @@ Community WASM plugins for [Switchboard](https://github.com/daltoniam/switchboar
 | [document](plugins/document/) | 1 | `document_read` — public HTTPS PDF and text extraction via a sandboxed Linux reader |
 | [ebay](plugins/ebay/) | 2 | `ebay_search`, `ebay_get_listing` — active listings via the eBay Browse API |
 | [amazonshop](plugins/amazonshop/) | 1 | `amazonshop_check_availability` — exact Amazon.com variant via a dedicated local browser |
+| [berea](plugins/berea/) | 36 | Berea private library over its native MCP endpoint — discover, read, cite, annotate, collections, sources, imports, evidence |
 
 ## Installing
 
