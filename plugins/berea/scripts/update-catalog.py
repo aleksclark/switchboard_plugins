@@ -3,8 +3,11 @@
 
 Usage (the key is read from the environment, never from argv or a URL):
 
-    BEREA_URL=https://berea.fleet.clark.team BEREA_KEY=... \
+    BEREA_URL=http://127.0.0.1:8780 BEREA_KEY=... \
         plugins/berea/scripts/update-catalog.py
+
+Prefer `local-berea.sh <berea-checkout> <rev> catalog`, which runs this
+against an offline local build with a synthetic key.
 
 Only each tool's name, description, inputSchema and annotations are kept;
 output schemas are dropped to keep the WASM artifact small. The service must run
