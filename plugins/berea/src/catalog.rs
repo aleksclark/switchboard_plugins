@@ -13,13 +13,31 @@ pub const PREFIX: &str = "berea_";
 /// Tool whose description carries Switchboard's "Start here" wayfinding.
 const ENTRY_POINT: &str = "discover";
 
-/// Operations not offered through Switchboard:
+/// Operations not offered through Switchboard, which caps tool responses at
+/// 50 KB and records tool calls and results:
 /// - `read_original`: Berea marks it as an editor-import service capability,
 ///   not a model browsing tool.
 /// - `export_original`: carries original bytes as embedded resource chunks of
-///   at least 64 KiB, which can never fit Switchboard's 50 KB tool response
-///   limit. `create_download_url` provides the same exact original instead.
-const EXCLUDED: &[&str] = &["read_original", "export_original"];
+///   at least 64 KiB, which can never fit Switchboard's response limit.
+/// - `create_download_url`: returns a signed one-hour URL that is a bearer
+///   capability for the file; it must not pass through a gateway that keeps
+///   call history.
+///
+/// Exact originals are transferred natively against Berea's own `/mcp` with
+/// the installation key instead (see the plugin README).
+const EXCLUDED: &[&str] = &["read_original", "export_original", "create_download_url"];
+
+/// Parameters that carry source addresses. Berea keeps a raw query only as
+/// private transport data, but Switchboard records tool arguments, so
+/// query-bearing addresses are refused here and must be submitted natively.
+const ADDRESS_PARAMS: &[(&str, &str)] = &[("submit_import", "urls"), ("inspect_web", "url")];
+
+const ADDRESS_NOTE: &str = concat!(
+    " Through Switchboard, addresses must not contain a query string (?…): Switchboard records",
+    " tool arguments, so submit query-bearing addresses directly to Berea's native /mcp and",
+    " afterwards refer to them by source_id, revision or the public #query-sha256= form. Select",
+    " captured directory links by directory_revision_id and link_positions instead.",
+);
 
 #[derive(Deserialize)]
 pub struct Tool {
@@ -71,6 +89,9 @@ fn definition(tool: &Tool) -> ToolDefinition {
         );
     }
     description.push_str(tool.description.trim());
+    if ADDRESS_PARAMS.iter().any(|(op, _)| *op == tool.name) {
+        description.push_str(ADDRESS_NOTE);
+    }
     let effect = match (
         tool.annotations.read_only_hint,
         tool.annotations.destructive_hint,
@@ -188,6 +209,30 @@ fn shape(schema: &Value, depth: usize) -> String {
             None => other.into(),
         },
     }
+}
+
+/// Refuse query-bearing source addresses before anything is sent. The error
+/// never repeats the address.
+pub fn reject_query_addresses(tool: &Tool, args: &Map<String, Value>) -> Result<(), String> {
+    for (op, param) in ADDRESS_PARAMS {
+        if tool.name != *op {
+            continue;
+        }
+        let has_query = |v: &Value| v.as_str().is_some_and(|s| s.contains('?'));
+        let refused = match args.get(*param) {
+            Some(Value::Array(items)) => items.iter().any(has_query),
+            Some(value) => has_query(value),
+            None => false,
+        };
+        if refused {
+            return Err(format!(
+                "argument {param}: query-bearing addresses are not accepted through Switchboard because it \
+                 records tool arguments; submit them directly to Berea's native /mcp, or select captured \
+                 directory links with directory_revision_id and link_positions"
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Coerce Switchboard's loosely typed arguments into the JSON types Berea's

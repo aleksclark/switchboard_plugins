@@ -63,11 +63,22 @@ fn catalog_exposes_every_operation_with_prefixed_names() {
             );
         }
     }
-    assert!(defs.iter().all(|d| d.name != "berea_read_original"));
-    assert!(catalog::find("berea_read_original").is_none());
-    assert!(catalog::find("berea_export_original").is_none());
+    // Embedded originals and bearer-returning download links never pass
+    // through Switchboard.
+    for excluded in ["read_original", "export_original", "create_download_url"] {
+        let name = format!("berea_{excluded}");
+        assert!(defs.iter().all(|d| d.name != name), "{name} exposed");
+        assert!(catalog::find(&name).is_none(), "{name} callable");
+    }
+    for d in &defs {
+        assert!(
+            !d.description.contains("create_download_url")
+                && !d.description.contains("export_original"),
+            "{} points at an excluded operation",
+            d.name
+        );
+    }
     for added in [
-        "berea_create_download_url",
         "berea_list_web_domains",
         "berea_get_web_domain",
         "berea_create_web_domain",
@@ -85,7 +96,41 @@ fn catalog_exposes_every_operation_with_prefixed_names() {
         .iter()
         .find(|d| d.name == "berea_create_web_domain")
         .unwrap();
-    assert!(create.parameters["rules"].contains("kind: html|pdf|image"));
+    let rules = &create.parameters["rules"];
+    assert!(rules.contains("kind: html|pdf|image|supplement"), "{rules}");
+    assert!(rules.contains("query?: boolean") && rules.contains("endpoint?: boolean"));
+    let assets = &create.parameters["asset_rules"];
+    assert!(assets.starts_with("JSON array"), "{assets}");
+    assert!(assets.contains("kind: image|supplement") && assets.contains("via: link|redirect|any"));
+    assert!(assets.contains("query?: boolean") && assets.contains("endpoint?: boolean"));
+    let update = defs
+        .iter()
+        .find(|d| d.name == "berea_update_web_domain")
+        .unwrap();
+    assert!(update.parameters.contains_key("asset_rules"));
+    assert_eq!(update.required, ["domain", "expected_version"]);
+    let quota = defs
+        .iter()
+        .find(|d| d.name == "berea_set_acquisition_quota")
+        .unwrap();
+    assert!(quota.description.ends_with("[write]"));
+    for param in ["provider", "bucket", "limit", "expected_limit"] {
+        assert!(quota.parameters.contains_key(param), "{param}");
+    }
+    let providers = defs
+        .iter()
+        .find(|d| d.name == "berea_list_providers")
+        .unwrap();
+    assert!(providers.description.contains("quotas"));
+    for name in ["berea_submit_import", "berea_inspect_web"] {
+        let def = defs.iter().find(|d| d.name == name).unwrap();
+        assert!(
+            def.description.contains("must not contain a query string")
+                && def.description.ends_with("[write]"),
+            "{name}: {}",
+            def.description
+        );
+    }
     let discover = defs.iter().find(|d| d.name == "berea_discover").unwrap();
     assert!(discover.description.starts_with("Start here"));
     assert!(discover.description.ends_with("[read-only]"));
@@ -96,6 +141,25 @@ fn catalog_exposes_every_operation_with_prefixed_names() {
     assert!(annotate.parameters["selector"].contains("quote?: string"));
     let discover_kind = &discover.parameters["kind"];
     assert!(discover_kind.contains("one of:") && discover_kind.contains("text"));
+    assert!(discover.parameters["form"].contains("supplement"));
+    let evidence = defs
+        .iter()
+        .find(|d| d.name == "berea_search_evidence")
+        .unwrap();
+    assert!(evidence.parameters["kind"].contains("supplement"));
+}
+
+#[test]
+fn tool_list_fits_switchboard_response_limit() {
+    // Switchboard returns definitions through search; keep the whole list
+    // inside its 50 KB tool response limit, like every tool result.
+    let defs = catalog::tool_definitions();
+    let total = serde_json::to_string(&defs).unwrap().len();
+    assert!(total < 50 * 1024, "tool definitions are {total} bytes");
+    for def in &defs {
+        let size = serde_json::to_string(def).unwrap().len();
+        assert!(size < 8 * 1024, "{} definition is {size} bytes", def.name);
+    }
 }
 
 #[test]
@@ -207,6 +271,49 @@ fn coerces_string_arguments_to_schema_types() {
             json!({"hosts": ["www.example.gov"], "rate_limit": 10, "rules": [{"url": "https://www.example.gov/a/", "kind": "pdf", "prefix": true}]}),
         ),
         (
+            "berea_create_web_domain",
+            json!({
+                "hosts": ["www.example.gov"],
+                "rules": "[{\"url\": \"https://www.example.gov/data/\", \"kind\": \"supplement\", \"prefix\": \"true\", \"query\": \"true\", \"endpoint\": \"TRUE\"}]",
+                "asset_rules": [{"url": "https://cdn.example.net/files/", "kind": "supplement", "via": "link", "prefix": "true", "query": "false"}],
+            }),
+            json!({
+                "hosts": ["www.example.gov"],
+                "rules": [{"url": "https://www.example.gov/data/", "kind": "supplement", "prefix": true, "query": true, "endpoint": true}],
+                "asset_rules": [{"url": "https://cdn.example.net/files/", "kind": "supplement", "via": "link", "prefix": true, "query": false}],
+            }),
+        ),
+        (
+            "berea_update_web_domain",
+            json!({"domain": "example.gov", "expected_version": "4", "asset_rules": "[]"}),
+            json!({"domain": "example.gov", "expected_version": 4, "asset_rules": []}),
+        ),
+        (
+            "berea_set_acquisition_quota",
+            json!({"provider": "web", "bucket": "web:example.gov", "limit": "5", "expected_limit": "10"}),
+            json!({"provider": "web", "bucket": "web:example.gov", "limit": 5, "expected_limit": 10}),
+        ),
+        (
+            "berea_discover",
+            json!({"query": "enrollment", "form": "supplement", "limit": "3"}),
+            json!({"query": "enrollment", "form": "supplement", "limit": 3}),
+        ),
+        (
+            "berea_search_evidence",
+            json!({"query": "enrollment", "kind": "supplement"}),
+            json!({"query": "enrollment", "kind": "supplement"}),
+        ),
+        (
+            "berea_submit_import",
+            json!({"mode": "ingest", "directory_revision_id": "rev_dir", "link_positions": "4"}),
+            json!({"mode": "ingest", "directory_revision_id": "rev_dir", "link_positions": [4]}),
+        ),
+        (
+            "berea_submit_import",
+            json!({"mode": "reference", "urls": "https://www.example.gov/data/report.csv#query-sha256=ab"}),
+            json!({"mode": "reference", "urls": ["https://www.example.gov/data/report.csv#query-sha256=ab"]}),
+        ),
+        (
             "berea_preview",
             json!({"revision_id": "r", "region": {"x": "0.5", "y": 0, "width": "0.25", "height": 1}}),
             json!({"revision_id": "r", "region": {"x": 0.5, "y": 0, "width": 0.25, "height": 1}}),
@@ -237,6 +344,31 @@ fn rejects_uncoercible_arguments_without_a_request() {
             json!({"missing_only": "maybe"}),
             "expected true or false",
         ),
+        (
+            "berea_submit_import",
+            json!({"mode": "reference", "urls": "https://www.example.gov/file?token=secret-q"}),
+            "argument urls: query-bearing addresses are not accepted",
+        ),
+        (
+            "berea_submit_import",
+            json!({"mode": "ingest", "urls": ["https://www.example.gov/a.csv", "https://www.example.gov/b?x=secret-q"]}),
+            "native /mcp",
+        ),
+        (
+            "berea_inspect_web",
+            json!({"url": "https://www.example.gov/list?page=secret-q"}),
+            "argument url: query-bearing addresses are not accepted",
+        ),
+        (
+            "berea_create_download_url",
+            json!({"revision_id": "rev_x", "digest": "sha256:00", "rendition": "exact-original"}),
+            "unknown tool berea_create_download_url",
+        ),
+        (
+            "berea_export_original",
+            json!({"revision_id": "rev_x"}),
+            "unknown tool berea_export_original",
+        ),
         ("berea_nope", json!({}), "unknown tool berea_nope"),
         ("discover", json!({}), "unknown tool discover"),
     ];
@@ -249,7 +381,86 @@ fn rejects_uncoercible_arguments_without_a_request() {
             "{tool}: {}",
             out.data
         );
+        assert!(
+            !out.data.contains("secret-q"),
+            "address echoed: {}",
+            out.data
+        );
     }
+}
+
+#[test]
+fn forwards_provider_capabilities_and_quotas_unchanged() {
+    // Shape of Berea 57a13f4's list_providers web provider (local synthetic run).
+    let structured = json!({"items": [{
+        "id": "web", "enabled": true, "ready": true, "state": "ready",
+        "kinds": ["html", "image", "supplement"],
+        "configuration": {
+            "approval": "registry",
+            "query_identities": {"supported": true, "version": "berea-web-query/1", "requires_rule": "query",
+                "identity": "source_id", "raw_query_public": false},
+            "endpoint_kinds": {"supported": true, "requires_rule": "endpoint"},
+            "supplements": {"supported": true, "kind": "supplement", "max_bytes": 25165824, "parsed": false,
+                "executable": false, "export": "export_original"},
+            "asset_hosts": {"supported": true, "kinds": ["image", "supplement"], "via": ["link", "redirect", "any"],
+                "max_rules": 16, "max_redirects": 3},
+        },
+        "quotas": {"web:example.gov": {"maximum": 60, "limit": 10, "remaining": 9},
+                   "web:example.net": {"maximum": 60, "limit": 60, "remaining": 60}},
+        "actions": [{"id": "configure_quota", "operation": "set_acquisition_quota", "surfaces": ["http", "mcp"],
+                     "enabled": true, "writes": true}],
+    }], "total": 1});
+    let reply = sse(json!({"jsonrpc": "2.0", "id": 1, "result": {
+        "content": [{"type": "text", "text": structured.to_string()}],
+        "structuredContent": structured,
+    }}));
+    let (out, sent) = run(
+        "berea_list_providers",
+        json!({"limit": "5"}),
+        response(200, &reply),
+    );
+    assert!(!out.is_error);
+    assert_eq!(
+        sent["params"],
+        json!({"name": "list_providers", "arguments": {"limit": 5}})
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&out.data).unwrap(),
+        structured
+    );
+
+    let change =
+        json!({"provider": "web", "bucket": "web:example.gov", "limit": 5, "expected_limit": 10});
+    let reply = sse(json!({"jsonrpc": "2.0", "id": 1, "result": {
+        "content": [{"type": "text", "text": change.to_string()}],
+        "structuredContent": change,
+    }}));
+    let (out, sent) = run(
+        "berea_set_acquisition_quota",
+        json!({"provider": "web", "bucket": "web:example.gov", "limit": "5", "expected_limit": 10}),
+        response(200, &reply),
+    );
+    assert!(!out.is_error);
+    assert_eq!(sent["params"]["arguments"], change);
+    assert_eq!(serde_json::from_str::<Value>(&out.data).unwrap(), change);
+
+    let stale =
+        json!({"error": {"code": "revision_changed", "message": "The quota limit changed."}});
+    let reply = sse(json!({"jsonrpc": "2.0", "id": 1, "result": {
+        "isError": true,
+        "content": [{"type": "text", "text": stale.to_string()}],
+        "structuredContent": stale,
+    }}));
+    let (out, _) = run(
+        "berea_set_acquisition_quota",
+        json!({"provider": "web", "bucket": "web:example.gov", "limit": 5, "expected_limit": 60}),
+        response(200, &reply),
+    );
+    assert!(
+        out.is_error && out.data.contains("revision_changed"),
+        "{}",
+        out.data
+    );
 }
 
 #[test]
@@ -360,6 +571,10 @@ fn oversized_images_are_dropped_with_guidance() {
     let note = data["media_omitted"].as_str().unwrap();
     assert!(
         note.contains("image/jpeg of about 450 KB") && note.contains("smaller region"),
+        "{note}"
+    );
+    assert!(
+        note.contains("natively") && !note.contains("berea_create_download_url"),
         "{note}"
     );
     let total = out.data.len()

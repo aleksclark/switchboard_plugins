@@ -192,6 +192,9 @@ fn call(
         Ok(arguments) => arguments,
         Err(e) => return Output::error(format!("berea: {e}")),
     };
+    if let Err(e) = catalog::reject_query_addresses(tool, &arguments) {
+        return Output::error(format!("berea: {e}"));
+    }
     let body = json!({
         "jsonrpc": "2.0",
         "id": 1,
@@ -380,7 +383,8 @@ fn fit_budget(mut out: Output) -> Output {
         omitted.join(", "),
         if images {
             " Retry with a smaller region (normalized x, y, width, height, e.g. a 0.25 x 0.25 crop) \
-             to view part of it, or use berea_create_download_url for the exact original."
+             to view part of it. Exact originals are not available through Switchboard; transfer them \
+             natively from Berea (export_original against its own /mcp)."
         } else {
             ""
         }

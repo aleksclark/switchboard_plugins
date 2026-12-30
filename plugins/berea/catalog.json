@@ -99,12 +99,12 @@
    "openWorldHint": false,
    "readOnlyHint": true
   },
-  "description": "Mint a signed HTTPS URL, valid for exactly one hour, that downloads the exact verified original file of one managed raster image/map (WHE image or map, approved web image) at full print resolution in a single plain HTTP GET with no Authorization header or cookie. Requires the exact revision_id and original digest from inspect_evidence/search_evidence/discover and rendition \"exact-original\" (acknowledging unsanitized original bytes). Verifies size, SHA-256, container and pixel dimensions before minting and again on every download. Returns url, expires_at, filename, bytes, content_type, width, height, digest/sha256, provenance and embedded-metadata disclosure. The URL is a bearer capability for that one file: fetch it directly to disk (e.g. curl --fail --output <filename> '<url>'), do not paste it into chat, logs or third-party prompts, then check the file's size and sha256. Read-only: no path, URL input, fetch, acquisition or stored copy. Use export_original instead when only MCP is reachable.",
+  "description": "Mint a signed HTTPS URL, valid for exactly one hour, that downloads the exact verified stored original of one managed revision in a single plain HTTP GET with no Authorization header or cookie: a raster image/map (WHE image or map, approved web image) at full resolution, a supplementary file (XLSX, DOCX, ZIP, CSV, TSV, TXT, TIFF, PDF) or a managed PDF original (no size cutoff). Requires the exact revision_id and the stored original's digest (the evidence digest for an image or supplementary file, original_digest for a PDF) from inspect_evidence/search_evidence/discover, and rendition \"exact-original\" (acknowledging unsanitized original bytes). Verifies size, SHA-256 and container (and pixel dimensions for images) before minting and again on every download. Returns url, expires_at, filename, bytes, content_type, format, width/height for images, digest/sha256, provenance and privacy disclosure. The URL is a bearer capability for that one file: fetch it directly to disk (e.g. curl --fail --output <filename> '<url>'), do not paste it into chat, logs or third-party prompts, then check the file's size and sha256. Read-only: no path, URL input, fetch, acquisition or stored copy. Use export_original instead when only MCP is reachable.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
     "digest": {
-     "description": "Exact original-byte digest from inspect_evidence/search_evidence/discover (the raster evidence digest, not a PDF original_digest).",
+     "description": "Exact digest of the stored original from inspect_evidence/search_evidence/discover: the evidence digest of an image or supplementary file, or original_digest of a managed PDF.",
      "pattern": "^sha256:[0-9a-f]{64}$",
      "type": "string"
     },
@@ -116,7 +116,7 @@
      "type": "string"
     },
     "revision_id": {
-     "description": "Exact immutable managed raster revision identifier.",
+     "description": "Exact immutable managed revision identifier.",
      "pattern": "^rev_[0-9a-f]{64}$",
      "type": "string"
     }
@@ -141,6 +141,60 @@
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
+    "asset_rules": {
+     "description": "Optional scoped publisher asset hosts. Never standalone approval: every asset is bound to a parent page of this entry, and every request or redirect hop to it spends a slot in this entry's bucket and in the asset domain's shared bucket web:<asset domain> (created with the rule). Omit to keep; [] removes.",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "endpoint": {
+        "description": "Give kind to extensionless/server-page asset addresses.",
+        "type": "boolean"
+       },
+       "kind": {
+        "description": "image (figures) or supplement (supplementary files) linked from this entry's pages.",
+        "enum": [
+         "image",
+         "supplement"
+        ],
+        "type": "string"
+       },
+       "prefix": {
+        "description": "Treat url as a whole-segment prefix.",
+        "type": "boolean"
+       },
+       "query": {
+        "description": "Admit addresses (or redirect destinations) with a query string, e.g. signed CDN URLs. Raw queries are never stored or shown.",
+        "type": "boolean"
+       },
+       "suffix": {
+        "maxLength": 16,
+        "type": "string"
+       },
+       "url": {
+        "description": "https address on a publisher asset host (CDN, repository or file service) that is not one of the entry's hosts, narrower than /, without query or fragment. With prefix true it must end in /.",
+        "maxLength": 1029,
+        "type": "string"
+       },
+       "via": {
+        "description": "Required: link (linked or embedded by an approved page), redirect (only as a redirect destination of an approved asset request) or any.",
+        "enum": [
+         "link",
+         "redirect",
+         "any"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "url",
+       "kind",
+       "via"
+      ],
+      "type": "object"
+     },
+     "maxItems": 16,
+     "type": "array"
+    },
     "domain": {
      "description": "Registrable domain, e.g. example.gov (the shared rate-limit bucket web:<domain>).",
      "maxLength": 253,
@@ -167,17 +221,26 @@
      "items": {
       "additionalProperties": false,
       "properties": {
+       "endpoint": {
+        "description": "Explicit opt-in: give kind to server-page addresses whose extension derives another kind (e.g. article/figure/image?… as image, article/file?… as supplement). Default false keeps historical kind-by-extension semantics.",
+        "type": "boolean"
+       },
        "kind": {
-        "description": "html pages, pdf documents or image (JPEG/PNG figures of approved pages).",
+        "description": "html pages, pdf documents, image (JPEG/PNG figures of approved pages) or supplement (opaque supplementary files: XLSX, DOCX, ZIP, CSV, TSV, TXT, TIFF, PDF; explicit selection only, never parsed). Without endpoint a rule matches only addresses whose extension (or its absence) derives this kind.",
         "enum": [
          "html",
          "pdf",
-         "image"
+         "image",
+         "supplement"
         ],
         "type": "string"
        },
        "prefix": {
         "description": "Treat url as a whole-segment prefix.",
+        "type": "boolean"
+       },
+       "query": {
+        "description": "Explicit opt-in: also approve addresses with any query string (all names and values; order, repeats, blanks and encoding preserved; each distinct query is its own identity). The raw query stays private transport data; identities show https://host/<address>#query-sha256=<hex>. Default false keeps historical query-free scope.",
         "type": "boolean"
        },
        "suffix": {
@@ -264,7 +327,8 @@
       "article",
       "definition",
       "document",
-      "map"
+      "map",
+      "supplement"
      ],
      "type": "string"
     },
@@ -469,7 +533,7 @@
    "openWorldHint": false,
    "readOnlyHint": true
   },
-  "description": "Export the exact verified original bytes of one managed raster image/map (WHE image or map, approved web image) at full resolution for print, in bounded resumable chunks. Requires the exact revision_id and original digest from inspect_evidence/search_evidence/discover and rendition \"exact-original\" (a deliberate choice). No decode, recompression, downscale, crop, upscale or preview fallback; every call re-verifies the full SHA-256, size, container and pixel dimensions against the pinned revision. Each response repeats the manifest (content_type, width, height, bytes, digest, provenance, print size at 300 ppi, embedded metadata disclosure) and carries one chunk of at most 1 MiB with its own sha256; MCP sends the chunk only as an embedded resource blob, never as text. Pass length 0 for the manifest alone. Continue with chunk.next_offset until chunk.final, then verify the assembled file's size and sha256 equal bytes and digest. Bytes are unsanitized publisher bytes (treat as untrusted input; metadata is disclosed, not removed). Read-only: no URL, path, fetch, acquisition or stored copy. For a metadata-stripped image under 2 MiB use read_original.",
+  "description": "Export the exact verified original bytes of one managed raster image/map (WHE image or map, approved web image) at full resolution for print, or of one opaque supplementary file (XLSX, DOCX, ZIP, CSV, TSV, TXT, TIFF, PDF; content_type and format, no width/height), in bounded resumable chunks. Requires the exact revision_id and original digest from inspect_evidence/search_evidence/discover and rendition \"exact-original\" (a deliberate choice). No decode, recompression, downscale, crop, upscale or preview fallback; every call re-verifies the full SHA-256, size, container and pixel dimensions against the pinned revision. Each response repeats the manifest (content_type, width, height, bytes, digest, provenance, print size at 300 ppi, embedded metadata disclosure) and carries one chunk of at most 1 MiB with its own sha256; MCP sends the chunk only as an embedded resource blob, never as text. Pass length 0 for the manifest alone. Continue with chunk.next_offset until chunk.final, then verify the assembled file's size and sha256 equal bytes and digest. Bytes are unsanitized publisher bytes (treat as untrusted input; metadata is disclosed, not removed). Read-only: no URL, path, fetch, acquisition or stored copy. For a metadata-stripped image under 2 MiB use read_original.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -1682,7 +1746,8 @@
       "article",
       "definition",
       "document",
-      "map"
+      "map",
+      "supplement"
      ],
      "type": "string"
     },
@@ -1819,6 +1884,7 @@
       "map",
       "html",
       "pdf",
+      "supplement",
       "unknown"
      ],
      "type": "string"
@@ -2064,10 +2130,64 @@
    "openWorldHint": false,
    "readOnlyHint": false
   },
-  "description": "Change hosts, rules and/or rate limit of one approved domain. Requires expected_version. Pending jobs the new scope no longer approves stop with destination_denied; stored evidence is unchanged.",
+  "description": "Change hosts, rules, asset_rules and/or rate limit of one approved domain. Requires expected_version. Pending jobs the new scope no longer approves stop with destination_denied; stored evidence is unchanged.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
+    "asset_rules": {
+     "description": "Optional scoped publisher asset hosts. Never standalone approval: every asset is bound to a parent page of this entry, and every request or redirect hop to it spends a slot in this entry's bucket and in the asset domain's shared bucket web:<asset domain> (created with the rule). Omit to keep; [] removes.",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "endpoint": {
+        "description": "Give kind to extensionless/server-page asset addresses.",
+        "type": "boolean"
+       },
+       "kind": {
+        "description": "image (figures) or supplement (supplementary files) linked from this entry's pages.",
+        "enum": [
+         "image",
+         "supplement"
+        ],
+        "type": "string"
+       },
+       "prefix": {
+        "description": "Treat url as a whole-segment prefix.",
+        "type": "boolean"
+       },
+       "query": {
+        "description": "Admit addresses (or redirect destinations) with a query string, e.g. signed CDN URLs. Raw queries are never stored or shown.",
+        "type": "boolean"
+       },
+       "suffix": {
+        "maxLength": 16,
+        "type": "string"
+       },
+       "url": {
+        "description": "https address on a publisher asset host (CDN, repository or file service) that is not one of the entry's hosts, narrower than /, without query or fragment. With prefix true it must end in /.",
+        "maxLength": 1029,
+        "type": "string"
+       },
+       "via": {
+        "description": "Required: link (linked or embedded by an approved page), redirect (only as a redirect destination of an approved asset request) or any.",
+        "enum": [
+         "link",
+         "redirect",
+         "any"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "url",
+       "kind",
+       "via"
+      ],
+      "type": "object"
+     },
+     "maxItems": 16,
+     "type": "array"
+    },
     "domain": {
      "description": "Registrable domain, e.g. example.gov (the shared rate-limit bucket web:<domain>).",
      "maxLength": 253,
@@ -2099,17 +2219,26 @@
      "items": {
       "additionalProperties": false,
       "properties": {
+       "endpoint": {
+        "description": "Explicit opt-in: give kind to server-page addresses whose extension derives another kind (e.g. article/figure/image?… as image, article/file?… as supplement). Default false keeps historical kind-by-extension semantics.",
+        "type": "boolean"
+       },
        "kind": {
-        "description": "html pages, pdf documents or image (JPEG/PNG figures of approved pages).",
+        "description": "html pages, pdf documents, image (JPEG/PNG figures of approved pages) or supplement (opaque supplementary files: XLSX, DOCX, ZIP, CSV, TSV, TXT, TIFF, PDF; explicit selection only, never parsed). Without endpoint a rule matches only addresses whose extension (or its absence) derives this kind.",
         "enum": [
          "html",
          "pdf",
-         "image"
+         "image",
+         "supplement"
         ],
         "type": "string"
        },
        "prefix": {
         "description": "Treat url as a whole-segment prefix.",
+        "type": "boolean"
+       },
+       "query": {
+        "description": "Explicit opt-in: also approve addresses with any query string (all names and values; order, repeats, blanks and encoding preserved; each distinct query is its own identity). The raw query stays private transport data; identities show https://host/<address>#query-sha256=<hex>. Default false keeps historical query-free scope.",
         "type": "boolean"
        },
        "suffix": {
