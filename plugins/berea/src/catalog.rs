@@ -24,12 +24,17 @@ const ENTRY_POINT: &str = "discover";
 ///   call history.
 ///
 /// Exact originals are transferred natively against Berea's own `/mcp` with
-/// the installation key instead (see the plugin README).
+/// the installation key instead (see the plugin README): `export_original`
+/// for rasters and supplementary files, and `create_download_url` pinned by
+/// `original_digest` for managed PDF originals, handled in process.
 const EXCLUDED: &[&str] = &["read_original", "export_original", "create_download_url"];
 
 /// Parameters that carry source addresses. Berea keeps a raw query only as
-/// private transport data, but Switchboard records tool arguments, so
-/// query-bearing addresses are refused here and must be submitted natively.
+/// private transport data, but Switchboard may persist tool arguments before
+/// the plugin sees them, even for calls refused here. Refusing query-bearing
+/// addresses keeps them from being forwarded and teaches the right path; it
+/// cannot unlog them. Sensitive query URLs must never be passed to
+/// Switchboard at all, only submitted natively to Berea.
 const ADDRESS_PARAMS: &[(&str, &str)] = &[("submit_import", "urls"), ("inspect_web", "url")];
 
 const ADDRESS_NOTE: &str = concat!(
