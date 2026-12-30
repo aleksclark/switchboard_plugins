@@ -65,6 +65,27 @@ fn catalog_exposes_every_operation_with_prefixed_names() {
     }
     assert!(defs.iter().all(|d| d.name != "berea_read_original"));
     assert!(catalog::find("berea_read_original").is_none());
+    assert!(catalog::find("berea_export_original").is_none());
+    for added in [
+        "berea_create_download_url",
+        "berea_list_web_domains",
+        "berea_get_web_domain",
+        "berea_create_web_domain",
+        "berea_update_web_domain",
+        "berea_delete_web_domain",
+    ] {
+        assert!(catalog::find(added).is_some(), "{added} missing");
+    }
+    let delete = defs
+        .iter()
+        .find(|d| d.name == "berea_delete_web_domain")
+        .unwrap();
+    assert!(delete.description.ends_with("[write, destructive]"));
+    let create = defs
+        .iter()
+        .find(|d| d.name == "berea_create_web_domain")
+        .unwrap();
+    assert!(create.parameters["rules"].contains("kind: html|pdf|image"));
     let discover = defs.iter().find(|d| d.name == "berea_discover").unwrap();
     assert!(discover.description.starts_with("Start here"));
     assert!(discover.description.ends_with("[read-only]"));
@@ -179,6 +200,11 @@ fn coerces_string_arguments_to_schema_types() {
             "berea_submit_import",
             json!({"mode": "ingest", "link_positions": "[1, \"2\"]", "include_figures": "false"}),
             json!({"mode": "ingest", "link_positions": [1, 2], "include_figures": false}),
+        ),
+        (
+            "berea_create_web_domain",
+            json!({"hosts": "www.example.gov", "rate_limit": "10", "rules": "[{\"url\": \"https://www.example.gov/a/\", \"kind\": \"pdf\", \"prefix\": \"true\"}]"}),
+            json!({"hosts": ["www.example.gov"], "rate_limit": 10, "rules": [{"url": "https://www.example.gov/a/", "kind": "pdf", "prefix": true}]}),
         ),
         (
             "berea_preview",
@@ -331,7 +357,7 @@ fn oversized_images_are_dropped_with_guidance() {
     assert_eq!(out.media[0].mime_type, "image/png");
     let data: Value = serde_json::from_str(&out.data).unwrap();
     assert_eq!(data["citation"]["revision_id"], "img-1");
-    let note = data["image_omitted"].as_str().unwrap();
+    let note = data["media_omitted"].as_str().unwrap();
     assert!(
         note.contains("image/jpeg of about 450 KB") && note.contains("smaller region"),
         "{note}"
@@ -343,4 +369,34 @@ fn oversized_images_are_dropped_with_guidance() {
             .map(|m| m.data.len() / 4 * 3)
             .sum::<usize>();
     assert!(total <= 50 * 1024);
+}
+
+#[test]
+fn embedded_resources_become_text_or_named_media() {
+    let reply = sse(json!({"jsonrpc": "2.0", "id": 1, "result": {
+        "content": [
+            {"type": "resource", "resource": {"uri": "berea://x/notes", "mimeType": "text/plain", "text": "hello"}},
+            {"type": "resource", "resource": {"uri": "berea://library/evidence/r/original/abc/bytes/0-3", "mimeType": "application/octet-stream", "blob": "AAEC"}},
+            {"type": "resource", "resource": {"uri": "berea://big", "blob": "C".repeat(80 * 1024)}},
+        ],
+    }}));
+    let (out, _) = run(
+        "berea_inspect",
+        json!({"revision_id": "r"}),
+        response(200, &reply),
+    );
+    assert!(!out.is_error);
+    assert_eq!(out.media.len(), 1);
+    assert_eq!(out.media[0].name, "0-3");
+    assert_eq!(out.media[0].mime_type, "application/octet-stream");
+    assert!(out.data.starts_with("hello"));
+    assert!(
+        out.data
+            .contains("Omitted application/octet-stream of about 60 KB"),
+        "{}",
+        out.data
+    );
+    assert!(!out.data.contains("smaller region"));
+    let encoded: Value = serde_json::from_str(&serde_json::to_string(&out).unwrap()).unwrap();
+    assert_eq!(encoded["media"][0]["name"], "0-3");
 }
