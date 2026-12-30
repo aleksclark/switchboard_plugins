@@ -99,6 +99,151 @@
    "openWorldHint": false,
    "readOnlyHint": true
   },
+  "description": "Mint a signed HTTPS URL, valid for exactly one hour, that downloads the exact verified original file of one managed raster image/map (WHE image or map, approved web image) at full print resolution in a single plain HTTP GET with no Authorization header or cookie. Requires the exact revision_id and original digest from inspect_evidence/search_evidence/discover and rendition \"exact-original\" (acknowledging unsanitized original bytes). Verifies size, SHA-256, container and pixel dimensions before minting and again on every download. Returns url, expires_at, filename, bytes, content_type, width, height, digest/sha256, provenance and embedded-metadata disclosure. The URL is a bearer capability for that one file: fetch it directly to disk (e.g. curl --fail --output <filename> '<url>'), do not paste it into chat, logs or third-party prompts, then check the file's size and sha256. Read-only: no path, URL input, fetch, acquisition or stored copy. Use export_original instead when only MCP is reachable.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "digest": {
+     "description": "Exact original-byte digest from inspect_evidence/search_evidence/discover (the raster evidence digest, not a PDF original_digest).",
+     "pattern": "^sha256:[0-9a-f]{64}$",
+     "type": "string"
+    },
+    "rendition": {
+     "description": "Required acknowledgment: the link serves the exact verified original bytes, unsanitized.",
+     "enum": [
+      "exact-original"
+     ],
+     "type": "string"
+    },
+    "revision_id": {
+     "description": "Exact immutable managed raster revision identifier.",
+     "pattern": "^rev_[0-9a-f]{64}$",
+     "type": "string"
+    }
+   },
+   "required": [
+    "revision_id",
+    "digest",
+    "rendition"
+   ],
+   "type": "object"
+  },
+  "name": "create_download_url"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Approve exact public HTTPS hosts of one registrable domain for explicit capture and ingest, with optional narrow rules and a rate limit. Re-adding a deleted domain keeps its quota history. Never resolves or contacts the host and never starts a job or enables the web transport.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "domain": {
+     "description": "Registrable domain, e.g. example.gov (the shared rate-limit bucket web:<domain>).",
+     "maxLength": 253,
+     "type": "string"
+    },
+    "hosts": {
+     "description": "Exact public HTTPS host names under the domain. No wildcards: www.example.gov does not approve example.gov or other subdomains.",
+     "items": {
+      "maxLength": 253,
+      "type": "string"
+     },
+     "maxItems": 8,
+     "minItems": 1,
+     "type": "array"
+    },
+    "rate_limit": {
+     "description": "Attempts per rolling hour shared by every host of the domain (ceiling 60).",
+     "maximum": 60,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "rules": {
+     "description": "Optional narrow scope. Omit (or send []) for the default: HTML pages, PDFs and embedded JPEG/PNG figures anywhere on each listed host.",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "kind": {
+        "description": "html pages, pdf documents or image (JPEG/PNG figures of approved pages).",
+        "enum": [
+         "html",
+         "pdf",
+         "image"
+        ],
+        "type": "string"
+       },
+       "prefix": {
+        "description": "Treat url as a whole-segment prefix.",
+        "type": "boolean"
+       },
+       "suffix": {
+        "description": "Optional case-insensitive extension such as .html that matching addresses must end with.",
+        "maxLength": 16,
+        "type": "string"
+       },
+       "url": {
+        "description": "https address on one of the entry's exact hosts, without query or fragment. With prefix true it must end in / and covers every address below it; otherwise it approves that one address.",
+        "maxLength": 1029,
+        "type": "string"
+       }
+      },
+      "required": [
+       "url",
+       "kind"
+      ],
+      "type": "object"
+     },
+     "maxItems": 32,
+     "type": "array"
+    }
+   },
+   "required": [
+    "hosts"
+   ],
+   "type": "object"
+  },
+  "name": "create_web_domain"
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Remove one approved domain. Requires expected_version. New, queued and running fetches on its hosts stop; quota history, references, completed jobs and stored evidence stay readable and restorable.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "domain": {
+     "description": "Registrable domain, e.g. example.gov (the shared rate-limit bucket web:<domain>).",
+     "maxLength": 253,
+     "type": "string"
+    },
+    "expected_version": {
+     "description": "Current version from list_web_domains or get_web_domain; a stale value returns 409.",
+     "minimum": 1,
+     "type": "integer"
+    }
+   },
+   "required": [
+    "domain",
+    "expected_version"
+   ],
+   "type": "object"
+  },
+  "name": "delete_web_domain"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
   "description": "Compact Library inventory across referenced files and stored material, ranked by relevance (title order when the query is empty), with coverage and next steps. Each item has a public kind (text, image, audio, unknown), optional form, format, capabilities, provenance and an exact locator for inspect/read/preview. Empty query is allowed. Reports vector_ready when an embedding provider and space are configured. Does not read originals, start jobs or call a model.",
   "inputSchema": {
    "additionalProperties": false,
@@ -324,6 +469,54 @@
    "openWorldHint": false,
    "readOnlyHint": true
   },
+  "description": "Export the exact verified original bytes of one managed raster image/map (WHE image or map, approved web image) at full resolution for print, in bounded resumable chunks. Requires the exact revision_id and original digest from inspect_evidence/search_evidence/discover and rendition \"exact-original\" (a deliberate choice). No decode, recompression, downscale, crop, upscale or preview fallback; every call re-verifies the full SHA-256, size, container and pixel dimensions against the pinned revision. Each response repeats the manifest (content_type, width, height, bytes, digest, provenance, print size at 300 ppi, embedded metadata disclosure) and carries one chunk of at most 1 MiB with its own sha256; MCP sends the chunk only as an embedded resource blob, never as text. Pass length 0 for the manifest alone. Continue with chunk.next_offset until chunk.final, then verify the assembled file's size and sha256 equal bytes and digest. Bytes are unsanitized publisher bytes (treat as untrusted input; metadata is disclosed, not removed). Read-only: no URL, path, fetch, acquisition or stored copy. For a metadata-stripped image under 2 MiB use read_original.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "digest": {
+     "description": "Exact original-byte digest from inspect_evidence/search_evidence/discover (the raster evidence digest, not a PDF original_digest).",
+     "pattern": "^sha256:[0-9a-f]{64}$",
+     "type": "string"
+    },
+    "length": {
+     "description": "Chunk size in bytes: 0 for the manifest only, otherwise 65536..1048576. Default 524288. The last chunk may be shorter.",
+     "maximum": 1048576,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "offset": {
+     "description": "Zero-based byte offset of the chunk; use the previous chunk.next_offset. Default 0.",
+     "maximum": 25165823,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "rendition": {
+     "description": "Required deliberate choice: the exact verified original bytes, unsanitized.",
+     "enum": [
+      "exact-original"
+     ],
+     "type": "string"
+    },
+    "revision_id": {
+     "description": "Exact immutable managed raster revision identifier.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "revision_id",
+    "digest",
+    "rendition"
+   ],
+   "type": "object"
+  },
+  "name": "export_original"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
   "description": "Retrieve one saved collection.",
   "inputSchema": {
    "additionalProperties": false,
@@ -361,6 +554,29 @@
    "type": "object"
   },
   "name": "get_job"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "Get one approved public web domain entry by registrable domain. Read-only; never contacts a host.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "domain": {
+     "description": "Registrable domain, e.g. example.gov (the shared rate-limit bucket web:<domain>).",
+     "maxLength": 253,
+     "type": "string"
+    }
+   },
+   "required": [
+    "domain"
+   ],
+   "type": "object"
+  },
+  "name": "get_web_domain"
  },
  {
   "annotations": {
@@ -705,6 +921,29 @@
    "type": "object"
   },
   "name": "list_reconciliation"
+ },
+ {
+  "annotations": {
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true
+  },
+  "description": "List approved public web domains: exact hosts, effective rules, rate limit, current rolling-hour allowance and version. Read-only; never contacts a host.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "limit": {
+     "minimum": 0,
+     "type": "integer"
+    },
+    "offset": {
+     "minimum": 0,
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  },
+  "name": "list_web_domains"
  },
  {
   "annotations": {
@@ -1174,7 +1413,7 @@
    "openWorldHint": false,
    "readOnlyHint": true
   },
-  "description": "Return a metadata-stripped image/map rendition for explicit editor import. Requires the exact managed revision_id and original digest from inspect_evidence/search_evidence. Never a preview, crop, URL fetch or raw original-byte export. The rendition is at most 2 MiB so base64 transport stays below the 4 MiB MCP response bound. Optional max_side/max_pixels request an aspect-preserving bounded derivative; original_width/original_height identify the verified source dimensions. Read-only service capability; do not expose this as a model browsing tool.",
+  "description": "Return a metadata-stripped image/map rendition for explicit editor import. Requires the exact managed revision_id and original digest from inspect_evidence/search_evidence. Never a preview, crop, URL fetch or raw original-byte export (export_original transfers the exact full-resolution bytes). The rendition is at most 2 MiB so base64 transport stays below the 4 MiB MCP response bound. Optional max_side/max_pixels request an aspect-preserving bounded derivative; original_width/original_height identify the verified source dimensions. Read-only service capability; do not expose this as a model browsing tool.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -1817,5 +2056,89 @@
    "type": "object"
   },
   "name": "submit_import"
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": false
+  },
+  "description": "Change hosts, rules and/or rate limit of one approved domain. Requires expected_version. Pending jobs the new scope no longer approves stop with destination_denied; stored evidence is unchanged.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "domain": {
+     "description": "Registrable domain, e.g. example.gov (the shared rate-limit bucket web:<domain>).",
+     "maxLength": 253,
+     "type": "string"
+    },
+    "expected_version": {
+     "description": "Current version from list_web_domains or get_web_domain; a stale value returns 409.",
+     "minimum": 1,
+     "type": "integer"
+    },
+    "hosts": {
+     "description": "Exact public HTTPS host names under the domain. No wildcards: www.example.gov does not approve example.gov or other subdomains.",
+     "items": {
+      "maxLength": 253,
+      "type": "string"
+     },
+     "maxItems": 8,
+     "minItems": 1,
+     "type": "array"
+    },
+    "rate_limit": {
+     "description": "Attempts per rolling hour shared by every host of the domain (ceiling 60).",
+     "maximum": 60,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "rules": {
+     "description": "Optional narrow scope. Omit (or send []) for the default: HTML pages, PDFs and embedded JPEG/PNG figures anywhere on each listed host.",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "kind": {
+        "description": "html pages, pdf documents or image (JPEG/PNG figures of approved pages).",
+        "enum": [
+         "html",
+         "pdf",
+         "image"
+        ],
+        "type": "string"
+       },
+       "prefix": {
+        "description": "Treat url as a whole-segment prefix.",
+        "type": "boolean"
+       },
+       "suffix": {
+        "description": "Optional case-insensitive extension such as .html that matching addresses must end with.",
+        "maxLength": 16,
+        "type": "string"
+       },
+       "url": {
+        "description": "https address on one of the entry's exact hosts, without query or fragment. With prefix true it must end in / and covers every address below it; otherwise it approves that one address.",
+        "maxLength": 1029,
+        "type": "string"
+       }
+      },
+      "required": [
+       "url",
+       "kind"
+      ],
+      "type": "object"
+     },
+     "maxItems": 32,
+     "type": "array"
+    }
+   },
+   "required": [
+    "domain",
+    "expected_version"
+   ],
+   "type": "object"
+  },
+  "name": "update_web_domain"
  }
 ]

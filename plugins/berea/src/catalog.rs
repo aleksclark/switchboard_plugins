@@ -13,9 +13,13 @@ pub const PREFIX: &str = "berea_";
 /// Tool whose description carries Switchboard's "Start here" wayfinding.
 const ENTRY_POINT: &str = "discover";
 
-/// Operations Berea marks as service capabilities that must not be offered as
-/// model browsing tools (`read_original`: editor import of full renditions).
-const EXCLUDED: &[&str] = &["read_original"];
+/// Operations not offered through Switchboard:
+/// - `read_original`: Berea marks it as an editor-import service capability,
+///   not a model browsing tool.
+/// - `export_original`: carries original bytes as embedded resource chunks of
+///   at least 64 KiB, which can never fit Switchboard's 50 KB tool response
+///   limit. `create_download_url` provides the same exact original instead.
+const EXCLUDED: &[&str] = &["read_original", "export_original"];
 
 #[derive(Deserialize)]
 pub struct Tool {

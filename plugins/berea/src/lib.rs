@@ -165,6 +165,8 @@ struct Output {
 struct Media {
     data: String,
     mime_type: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    name: String,
 }
 
 impl Output {
@@ -313,6 +315,25 @@ fn tool_result(result: &Value) -> Output {
                     media.push(Media {
                         data: data.to_string(),
                         mime_type: mime.to_string(),
+                        name: String::new(),
+                    });
+                }
+            }
+            // Embedded resources: text joins the text content, blobs become
+            // media named after the resource URI's last path segment.
+            Some("resource") => {
+                let resource = item.get("resource").unwrap_or(&Value::Null);
+                let field = |key: &str| resource.get(key).and_then(Value::as_str);
+                if let Some(text) = field("text") {
+                    texts.push(text.to_string());
+                } else if let Some(blob) = field("blob") {
+                    let uri = field("uri").unwrap_or("");
+                    media.push(Media {
+                        data: blob.to_string(),
+                        mime_type: field("mimeType")
+                            .unwrap_or("application/octet-stream")
+                            .to_string(),
+                        name: uri.rsplit('/').next().unwrap_or("").to_string(),
                     });
                 }
             }
@@ -353,14 +374,20 @@ fn fit_budget(mut out: Output) -> Output {
     if omitted.is_empty() {
         return out;
     }
+    let images = omitted.iter().any(|m| m.starts_with("image/"));
     let note = format!(
-        "Omitted {} because Switchboard limits tool responses to 50 KB. \
-         Retry with a smaller region (normalized x, y, width, height, e.g. a 0.25 x 0.25 crop) to view part of it.",
-        omitted.join(", ")
+        "Omitted {} because Switchboard limits tool responses to 50 KB.{}",
+        omitted.join(", "),
+        if images {
+            " Retry with a smaller region (normalized x, y, width, height, e.g. a 0.25 x 0.25 crop) \
+             to view part of it, or use berea_create_download_url for the exact original."
+        } else {
+            ""
+        }
     );
     out.data = match serde_json::from_str::<Value>(&out.data) {
         Ok(Value::Object(mut map)) => {
-            map.insert("image_omitted".into(), Value::String(note));
+            map.insert("media_omitted".into(), Value::String(note));
             Value::Object(map).to_string()
         }
         _ => format!("{}\n{note}", out.data),
