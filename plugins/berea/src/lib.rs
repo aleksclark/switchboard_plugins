@@ -383,8 +383,8 @@ fn fit_budget(mut out: Output) -> Output {
         omitted.join(", "),
         if images {
             " Retry with a smaller region (normalized x, y, width, height, e.g. a 0.25 x 0.25 crop) \
-             to view part of it. Exact originals are not available through Switchboard; transfer them \
-             natively from Berea (export_original against its own /mcp)."
+             to view part of it. For a managed original use berea_create_download_url \
+             (one-hour bearer URL; Switchboard may retain it in history)."
         } else {
             ""
         }

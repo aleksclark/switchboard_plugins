@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -23,10 +24,8 @@ import (
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
 
-// Operations the plugin must never expose: embedded original bytes and
-// signed bearer download links do not belong in a gateway that caps
-// responses at 50 KB and records call history.
-var bereaExcluded = []string{"read_original", "export_original", "create_download_url"}
+// Original bytes still travel outside the gateway, not as embedded resources.
+var bereaExcluded = []string{"read_original", "export_original"}
 
 type bereaTool struct {
 	Name        string
@@ -83,8 +82,13 @@ func loadBerea(t *testing.T, secrets ...string) *bereaPlugin {
 
 func (p *bereaPlugin) tools() map[string]bereaTool {
 	p.t.Helper()
+	raw := callString(p.ctx, p.mod, "tools")
+	if len(raw) > 50*1024 {
+		p.t.Fatalf("tool definitions exceed gateway budget: %d bytes", len(raw))
+	}
+	p.t.Logf("plugin tool definitions: %d bytes", len(raw))
 	var list []bereaTool
-	if err := json.Unmarshal([]byte(callString(p.ctx, p.mod, "tools")), &list); err != nil {
+	if err := json.Unmarshal([]byte(raw), &list); err != nil {
 		p.t.Fatalf("tools: %v", err)
 	}
 	tools := make(map[string]bereaTool, len(list))
@@ -122,7 +126,14 @@ func (p *bereaPlugin) execute(tool string, args map[string]any) bereaOutput {
 	}
 	var out bereaOutput
 	if err := json.Unmarshal([]byte(raw), &out); err != nil {
-		p.t.Fatalf("%s: bad output %s: %v", tool, raw, err)
+		p.t.Fatalf("%s: bad output: %v", tool, err)
+	}
+	if len(out.Data) > 50*1024 {
+		p.t.Fatalf("%s exceeds gateway data budget: %d bytes", tool, len(out.Data))
+	}
+	switch tool {
+	case "berea_create_download_url", "berea_search_evidence", "berea_inspect_evidence", "berea_list_links", "berea_list_providers":
+		p.t.Logf("%s: %d data bytes", tool, len(out.Data))
 	}
 	return out
 }
@@ -151,15 +162,22 @@ func checkBereaCatalog(t *testing.T, tools map[string]bereaTool) {
 			t.Errorf("berea_%s exposed", op)
 		}
 	}
+	download := tools["berea_create_download_url"]
+	if !slices.Equal(download.Required, []string{"revision_id", "digest", "rendition"}) ||
+		!strings.Contains(download.Parameters["rendition"], "exact-original") ||
+		!strings.Contains(download.Parameters["digest"], "original_digest") ||
+		!strings.Contains(download.Description, "Switchboard history") {
+		t.Error("missing or incorrect signed download tool")
+	}
 	for _, tool := range tools {
-		for _, op := range bereaExcluded[1:] {
+		for _, op := range bereaExcluded {
 			if strings.Contains(tool.Description, op) {
 				t.Errorf("%s description points at excluded %s", tool.Name, op)
 			}
 		}
 	}
 	create := tools["berea_create_web_domain"]
-	for _, want := range []string{"query?: boolean", "endpoint?: boolean", "kind: html|pdf|image|supplement"} {
+	for _, want := range []string{"query?: boolean", "endpoint?: boolean", "kind: html|pdf|image|supplement|xml"} {
 		if !strings.Contains(create.Parameters["rules"], want) {
 			t.Errorf("create_web_domain rules lack %q: %s", want, create.Parameters["rules"])
 		}
@@ -173,6 +191,13 @@ func checkBereaCatalog(t *testing.T, tools map[string]bereaTool) {
 	if !strings.Contains(tools["berea_discover"].Parameters["form"], "supplement") ||
 		!strings.Contains(tools["berea_search_evidence"].Parameters["kind"], "supplement") {
 		t.Error("supplement filters missing")
+	}
+	search := tools["berea_search_evidence"]
+	if !strings.Contains(search.Parameters["document_identifier"], "{scheme: doi, value: string}") ||
+		!strings.Contains(search.Parameters["kind"], "xml") ||
+		!strings.Contains(tools["berea_inspect_evidence"].Description, "blocked_assets") ||
+		!strings.Contains(tools["berea_list_links"].Description, "XML") {
+		t.Error("structured evidence discovery missing")
 	}
 	for _, name := range []string{"berea_submit_import", "berea_inspect_web"} {
 		if !strings.Contains(tools[name].Description, "must not contain a query string") {
@@ -198,7 +223,6 @@ func checkBereaRefusals(t *testing.T, p *bereaPlugin, requests func() int32) {
 		args map[string]any
 		want string
 	}{
-		{"berea_create_download_url", map[string]any{"revision_id": "rev_" + strings.Repeat("0", 64), "digest": "sha256:" + strings.Repeat("0", 64), "rendition": "exact-original"}, "unknown tool"},
 		{"berea_export_original", map[string]any{"revision_id": "rev_x", "digest": "sha256:x", "rendition": "exact-original"}, "unknown tool"},
 		{"berea_read_original", map[string]any{"revision_id": "rev_x"}, "unknown tool"},
 		{"berea_submit_import", map[string]any{"mode": "reference", "urls": "https://www.example.gov/data/file.csv?token=secret-q"}, "query-bearing addresses are not accepted"},
@@ -218,9 +242,11 @@ func checkBereaRefusals(t *testing.T, p *bereaPlugin, requests func() int32) {
 // TestBereaWASM drives the built berea artifact's real exports against a
 // loopback fixture that speaks Berea's stateless MCP Streamable HTTP dialect
 // (SSE responses to a single POST, bearer key, no initialize). Result shapes
-// follow Berea 57a13f4 as observed by TestBereaWASMLocalBerea.
+// follow Berea 9b99f80 as observed by TestBereaWASMLocalBerea.
 func TestBereaWASM(t *testing.T) {
 	const key = "fixture-berea-key"
+	const link = "https://berea.example.test/fixture?expires=1&signature=synthetic"
+	rev, digest := "rev_"+strings.Repeat("a", 64), "sha256:"+strings.Repeat("b", 64)
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
@@ -285,6 +311,9 @@ func TestBereaWASM(t *testing.T) {
 			}
 			want(`{"query":"nile","limit":3}`)
 			result = structured(map[string]any{"items": []any{map[string]any{"revision_id": "rev-1", "title": "The Nile"}}})
+		case "create_download_url":
+			want(fmt.Sprintf(`{"revision_id":%q,"digest":%q,"rendition":"exact-original"}`, rev, digest))
+			result = structured(map[string]any{"url": link, "revision_id": rev, "digest": digest, "ttl_seconds": 3600, "content_type": "image/png"})
 		case "preview":
 			result = map[string]any{"content": []any{
 				map[string]any{"type": "image", "data": "/9j/AAAA", "mimeType": "image/jpeg"},
@@ -346,6 +375,10 @@ func TestBereaWASM(t *testing.T) {
 		t.Fatal("discovery, configure or health spent a request")
 	}
 
+	manifest := p.object("berea_create_download_url", map[string]any{"revision_id": rev, "digest": digest, "rendition": "exact-original"})
+	if manifest["url"] != link || manifest["ttl_seconds"] != float64(3600) || manifest["digest"] != digest || calls.Load() != 1 {
+		t.Fatal("signed download manifest not forwarded intact in one call")
+	}
 	if out := p.execute("berea_discover", map[string]any{"query": "nile", "limit": "3"}); out.IsError || !strings.Contains(out.Data, `"revision_id":"rev-1"`) {
 		t.Fatalf("discover: %+v", out)
 	}
@@ -411,6 +444,96 @@ func TestBereaWASM(t *testing.T) {
 	}
 }
 
+// Only the mint goes through the authenticated plugin. Never print the returned
+// manifest, request URL, or a transport error containing it, even on failure.
+func checkBereaDownload(t *testing.T, p *bereaPlugin, base, rev string) {
+	t.Helper()
+	want := []byte("x,y\n" + strings.Repeat("1,2\n", 20000))
+	hash := fmt.Sprintf("%x", sha256.Sum256(want))
+	args := map[string]any{"revision_id": rev, "digest": "sha256:" + hash, "rendition": "exact-original"}
+	out := p.execute("berea_create_download_url", args)
+	var m struct {
+		URL, Method, SHA256, Digest, Rendition string
+		Revision                               string    `json:"revision_id"`
+		Issued                                 time.Time `json:"issued_at"`
+		Expires                                time.Time `json:"expires_at"`
+		TTL                                    int       `json:"ttl_seconds"`
+		Bytes                                  int
+	}
+	if out.IsError || len(out.Media) != 0 || json.Unmarshal([]byte(out.Data), &m) != nil ||
+		m.Method != "GET" || m.Revision != rev || m.Digest != args["digest"] || m.SHA256 != hash || m.Bytes != len(want) ||
+		m.Rendition != "exact-original" || m.TTL != 3600 || m.Expires.Sub(m.Issued) != time.Hour ||
+		!strings.HasPrefix(m.URL, base+"/download/v1/exact-original/"+rev+"/"+hash+"/") {
+		t.Fatal("invalid signed download manifest for the seeded supplement")
+	}
+	client := http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Get(m.URL)
+	if err != nil {
+		t.Fatal("unauthenticated download failed")
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, int64(len(want)+1)))
+	if err != nil || resp.StatusCode != http.StatusOK || !bytes.Equal(data, want) || fmt.Sprintf("%x", sha256.Sum256(data)) != m.SHA256 {
+		t.Fatal("downloaded bytes or SHA-256 differ from the seeded supplement")
+	}
+	args["digest"] = "sha256:" + strings.Repeat("0", 64)
+	if stale := p.execute("berea_create_download_url", args); !stale.IsError || !strings.Contains(stale.Data, "revision_changed") {
+		t.Fatal("Berea did not reject the stale original digest")
+	}
+}
+
+// Resolve both parser-produced revisions by the same own-work DOI. The printed
+// node identifier is an independent filter, not a synonym for the DOI.
+func checkBereaDocuments(t *testing.T, p *bereaPlugin) {
+	t.Helper()
+	const doi = `{"scheme":"doi","value":"https://doi.org/10.9999/REPORT.1"}`
+	search := func(filters map[string]any) map[string]any {
+		filters["document_identifier"] = doi
+		return p.object("berea_search_evidence", filters)
+	}
+	all := search(map[string]any{"limit": "1"})
+	coverage := all["document_identifier_coverage"].(map[string]any)
+	if all["total"] != float64(2) || len(all["items"].([]any)) != 1 || coverage["indexed"] != float64(2) ||
+		coverage["legacy"] != float64(0) || coverage["unindexed"] != float64(0) {
+		t.Fatal("expected two indexed DOI matches with a one-item page")
+	}
+	for _, kind := range []string{"html", "xml"} {
+		filters := map[string]any{"kind": kind}
+		if kind == "html" {
+			filters["identifier"] = "station"
+		}
+		page := search(filters)
+		if page["total"] != float64(1) {
+			t.Fatalf("expected a single %s match", kind)
+		}
+		hit := page["items"].([]any)[0].(map[string]any)
+		match := hit["matched_document_identifier"].(map[string]any)
+		wantConflict := kind == "html"
+		if match["scheme"] != "doi" || match["value"] != "10.9999/report.1" || len(match["sources"].([]any)) == 0 || (match["conflict"] == true) != wantConflict {
+			t.Fatalf("missing DOI provenance or incorrect conflict for %s", kind)
+		}
+		args := map[string]any{"revision_id": hit["revision_id"]}
+		doc := p.object("berea_inspect_evidence", args)
+		claims := doc["claims"].([]any)
+		if doc["kind"] != kind || doc["revision_id"] != hit["revision_id"] || !slices.ContainsFunc(claims, func(v any) bool {
+			c := v.(map[string]any)
+			return c["field"] == "doi" && c["scope"] == "document" && c["value"] == match["value"]
+		}) {
+			t.Fatalf("missing scoped %s claims", kind)
+		}
+		if kind == "html" {
+			asset := doc["blocked_assets"].([]any)[0].(map[string]any)
+			if asset["host"] != "assets.example.org" || asset["count"] != float64(1) || asset["reason"] == nil || doc["creator"] != "Field Office" {
+				t.Fatal("missing static asset observation or author")
+			}
+			links := p.object("berea_list_links", args)
+			if links["total"] != float64(1) || links["items"].([]any)[0].(map[string]any)["kind"] != "xml" {
+				t.Fatal("expected only the approved XML link")
+			}
+		}
+	}
+}
+
 // TestBereaWASMLocalBerea drives the built artifact against a real Berea
 // started by plugins/berea/scripts/local-berea.sh: a private offline
 // instance with a fresh database, a synthetic key and loopback-only
@@ -428,7 +551,7 @@ func TestBereaWASMLocalBerea(t *testing.T) {
 
 	// The embedded catalog must match the server's full-mode tools/list.
 	served := bereaServedTools(t, base, key)
-	p := loadBerea(t, key)
+	p := loadBerea(t, key, "hidden-query", "hidden-name", "https://assets.example.org")
 	tools := p.tools()
 	checkBereaCatalog(t, tools)
 	var stale []string
@@ -466,6 +589,9 @@ func TestBereaWASMLocalBerea(t *testing.T) {
 	httpClient = &http.Client{Transport: countingTransport{&requests, http.DefaultTransport}, Timeout: 30 * time.Second}
 	defer func() { httpClient = previous }()
 
+	checkBereaDownload(t, p, base, os.Getenv("BEREA_LOCAL_REVISION"))
+	checkBereaDocuments(t, p)
+
 	// Provider metadata: versioned capabilities and the registry's quotas.
 	webProvider := func() map[string]any {
 		t.Helper()
@@ -488,6 +614,11 @@ func TestBereaWASMLocalBerea(t *testing.T) {
 		assets["supported"] != true || !slices.Contains(assets["via"].([]any), any("redirect")) ||
 		config["endpoint_kinds"].(map[string]any)["requires_rule"] != "endpoint" {
 		t.Fatalf("web capabilities: %v", config)
+	}
+	docs := config["structured_documents"].(map[string]any)
+	if docs["xml_requires_rule"] != true || docs["xml_fetches_assets"] != false || docs["claims"] != true || docs["blocked_assets"] != true ||
+		!slices.Contains(docs["document_identifier_schemes"].([]any), any("doi")) || !slices.Contains(web["kinds"].([]any), any("xml")) {
+		t.Fatal("missing structured document capabilities")
 	}
 	if !slices.Contains(web["kinds"].([]any), any("supplement")) {
 		t.Fatalf("web kinds: %v", web["kinds"])

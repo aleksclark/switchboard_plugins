@@ -226,12 +226,13 @@
         "type": "boolean"
        },
        "kind": {
-        "description": "html pages, pdf documents, image (JPEG/PNG figures of approved pages) or supplement (opaque supplementary files: XLSX, DOCX, ZIP, CSV, TSV, TXT, TIFF, PDF; explicit selection only, never parsed). Without endpoint a rule matches only addresses whose extension (or its absence) derives this kind.",
+        "description": "html pages, xml (explicit only, structured XML/JATS), pdf documents, image (JPEG/PNG figures of approved pages) or supplement (opaque supplementary files: XLSX, DOCX, ZIP, CSV, TSV, TXT, TIFF, PDF; explicit selection only, never parsed). Without endpoint a rule matches only addresses whose extension (or its absence) derives this kind.",
         "enum": [
          "html",
          "pdf",
          "image",
-         "supplement"
+         "supplement",
+         "xml"
         ],
         "type": "string"
        },
@@ -777,7 +778,7 @@
    "openWorldHint": false,
    "readOnlyHint": true
   },
-  "description": "Page ordered blocks for one evidence revision. Figure references may be pending.",
+  "description": "Page ordered blocks, figures, captions, tables and locators of an immutable revision. HTML/XML adds claims (DOI, authors, dates, versions, provenance, scope, conflicts) and blocked_assets (sanitized static host/path patterns, reasons and counts; no probing or approval). Only scope=document describes this work. Figure references may be absent or pending.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -898,7 +899,7 @@
    "openWorldHint": false,
    "readOnlyHint": true
   },
-  "description": "Page the approved links in a captured public HTML directory revision. This is local-only.",
+  "description": "Page the approved selectable links in a captured public HTML or XML revision. This is local-only.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -1858,7 +1859,7 @@
    "openWorldHint": false,
    "readOnlyHint": true
   },
-  "description": "Search locally stored evidence by bounded lexical text or exact PDF/HTML node identifier. Never starts a remote fetch.",
+  "description": "Search local evidence by text, node identifier or exact own-work DOI (document_identifier). Returns every indexed match, provenance, conflicts and coverage; legacy readers are not negative evidence. Never fetches.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -1870,6 +1871,28 @@
       "unknown"
      ],
      "type": "string"
+    },
+    "document_identifier": {
+     "additionalProperties": false,
+     "properties": {
+      "scheme": {
+       "enum": [
+        "doi"
+       ],
+       "type": "string"
+      },
+      "value": {
+       "description": "Exact DOI, doi: prefix or doi.org resolver form, case insensitive. Only document-scoped identity claims match, not references or mentions.",
+       "maxLength": 2048,
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "scheme",
+      "value"
+     ],
+     "type": "object"
     },
     "identifier": {
      "description": "Optional exact printed node identifier, such as 6.13; kept as text.",
@@ -1883,6 +1906,7 @@
       "image",
       "map",
       "html",
+      "xml",
       "pdf",
       "supplement",
       "unknown"
@@ -2028,7 +2052,7 @@
    "openWorldHint": true,
    "readOnlyHint": false
   },
-  "description": "Ingest one search_catalog candidate_id with mode ingest, register or ingest approved sources by URL, or select links by directory_revision_id and link_positions. Reference stores addresses without fetching. Ingest of an article or approved web page also queues its approved figures unless include_figures is false.",
+  "description": "Ingest one search_catalog candidate_id with mode ingest, register or ingest approved sources by URL, or select links by directory_revision_id and link_positions. Reference stores addresses without fetching. XML/JATS requires an explicit xml rule and never schedules assets. Ingest of an article or approved HTML page also queues its approved figures unless include_figures is false.",
   "inputSchema": {
    "additionalProperties": false,
    "oneOf": [
@@ -2056,7 +2080,7 @@
      "type": "string"
     },
     "directory_revision_id": {
-     "description": "Pinned captured HTML directory revision containing the links to select.",
+     "description": "Pinned captured HTML or XML revision containing the links to select.",
      "type": "string"
     },
     "include_figures": {
@@ -2224,12 +2248,13 @@
         "type": "boolean"
        },
        "kind": {
-        "description": "html pages, pdf documents, image (JPEG/PNG figures of approved pages) or supplement (opaque supplementary files: XLSX, DOCX, ZIP, CSV, TSV, TXT, TIFF, PDF; explicit selection only, never parsed). Without endpoint a rule matches only addresses whose extension (or its absence) derives this kind.",
+        "description": "html pages, xml (explicit only, structured XML/JATS), pdf documents, image (JPEG/PNG figures of approved pages) or supplement (opaque supplementary files: XLSX, DOCX, ZIP, CSV, TSV, TXT, TIFF, PDF; explicit selection only, never parsed). Without endpoint a rule matches only addresses whose extension (or its absence) derives this kind.",
         "enum": [
          "html",
          "pdf",
          "image",
-         "supplement"
+         "supplement",
+         "xml"
         ],
         "type": "string"
        },
