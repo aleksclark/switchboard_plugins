@@ -25,6 +25,9 @@ run `go -C tools/wasm-debug test -race ./...` for real exported device discovery
 reading library/plan routing, EPUB import, HTTP routing/authentication, pagination
 and credential-redaction regression tests.
 The smoke test requires the built Primer artifact and fails if it is missing.
+Berea's catalog and real-server check run offline from a local Berea checkout:
+`plugins/berea/scripts/local-berea.sh <berea-checkout> <rev> catalog|test`
+(private PostgreSQL, synthetic key, loopback-only network namespace).
 Primer uses native Switchboard OAuth, documented in `plugins/primer/README.md`.
 Do not configure a companion or persist browser session JWTs for Tasks access.
 Historical companion gates remain in `tools/primer-auth`: `go test -race ./...`,
