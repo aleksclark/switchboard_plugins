@@ -105,7 +105,10 @@ fn catalog_exposes_every_operation_with_prefixed_names() {
         .find(|d| d.name == "berea_create_web_domain")
         .unwrap();
     let rules = &create.parameters["rules"];
-    assert!(rules.contains("kind: html|pdf|image|supplement"), "{rules}");
+    assert!(
+        rules.contains("kind: html|pdf|image|supplement|xml"),
+        "{rules}"
+    );
     assert!(rules.contains("query?: boolean") && rules.contains("endpoint?: boolean"));
     let assets = &create.parameters["asset_rules"];
     assert!(assets.starts_with("JSON array"), "{assets}");
@@ -155,6 +158,15 @@ fn catalog_exposes_every_operation_with_prefixed_names() {
         .find(|d| d.name == "berea_search_evidence")
         .unwrap();
     assert!(evidence.parameters["kind"].contains("supplement"));
+    assert!(evidence.parameters["kind"].contains("xml"));
+    assert!(evidence.parameters["document_identifier"].contains("{scheme: doi, value: string}"));
+    assert!(evidence.parameters["identifier"].contains("printed node"));
+    let inspect = defs
+        .iter()
+        .find(|d| d.name == "berea_inspect_evidence")
+        .unwrap();
+    assert!(inspect.description.contains("blocked_assets"));
+    assert!(inspect.description.contains("scope=document"));
 }
 
 #[test]
@@ -308,6 +320,11 @@ fn coerces_string_arguments_to_schema_types() {
         ),
         (
             "berea_search_evidence",
+            json!({"document_identifier": r#"{"scheme":"doi","value":"10.9999/report.1"}"#, "kind":"xml", "identifier":"01"}),
+            json!({"document_identifier": {"scheme":"doi","value":"10.9999/report.1"}, "kind":"xml", "identifier":"01"}),
+        ),
+        (
+            "berea_search_evidence",
             json!({"query": "enrollment", "kind": "supplement"}),
             json!({"query": "enrollment", "kind": "supplement"}),
         ),
@@ -346,6 +363,11 @@ fn rejects_uncoercible_arguments_without_a_request() {
             "berea_annotate",
             json!({"selector": "not json"}),
             "argument selector: expected a JSON object",
+        ),
+        (
+            "berea_search_evidence",
+            json!({"document_identifier": "10.9999/report.1"}),
+            "argument document_identifier: expected a JSON object",
         ),
         (
             "berea_list_reconciliation",

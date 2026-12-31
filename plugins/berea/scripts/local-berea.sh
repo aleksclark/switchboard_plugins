@@ -19,6 +19,7 @@
 #
 # Requires git, go, python3, PostgreSQL server binaries (initdb, pg_ctl,
 # createdb), util-linux unshare with unprivileged user namespaces, and ip.
+# The test also exercises Berea's isolated Linux/amd64 HTML/XML readers.
 set -euo pipefail
 
 if [[ $# -ne 3 || ! $3 =~ ^(catalog|test)$ ]]; then
@@ -44,8 +45,8 @@ if [[ $action == test ]]; then
         echo "build berea_wasm.wasm first" >&2
         exit 1
     }
-    cp "$repo/plugins/berea/scripts/seed-download.go" "$work/src/seed-download.go"
-    go -C "$work/src" build -trimpath -o "$work/seed-download" ./seed-download.go
+    cp "$repo/plugins/berea/scripts/seed-evidence.go" "$work/src/seed-evidence.go"
+    go -C "$work/src" build -trimpath -o "$work/seed-evidence" ./seed-evidence.go
     go -C "$repo/tools/wasm-debug" test -c -o "$work/wasm-debug.test" .
 fi
 
@@ -68,7 +69,7 @@ createdb -h "$WORK/sock" -U berea berea
 cd "$WORK"
 BEREA_DATABASE_URL="$dsn" BEREA_ROOT_ID=local BEREA_MOUNT="$WORK/books" "$WORK/berea" migrate
 if [[ $ACTION == test ]]; then
-    revision=$("$WORK/seed-download")
+    revision=$("$WORK/seed-evidence")
 fi
 # Pass the synthetic key through the environment, not env(1)'s argv.
 BEREA_KEY="$key" BEREA_ADDR="$addr" BEREA_DATABASE_URL="$dsn" BEREA_DOWNLOAD_ORIGIN="http://$addr" \
