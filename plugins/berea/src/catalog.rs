@@ -13,21 +13,22 @@ pub const PREFIX: &str = "berea_";
 /// Tool whose description carries Switchboard's "Start here" wayfinding.
 const ENTRY_POINT: &str = "discover";
 
-/// Operations not offered through Switchboard, which caps tool responses at
-/// 50 KB and records tool calls and results:
+/// Operations not offered through Switchboard:
 /// - `read_original`: Berea marks it as an editor-import service capability,
 ///   not a model browsing tool.
 /// - `export_original`: carries original bytes as embedded resource chunks of
 ///   at least 64 KiB, which can never fit Switchboard's response limit.
-/// - `create_download_url`: returns a signed one-hour URL that is a bearer
-///   capability for the file; it must not pass through a gateway that keeps
-///   call history.
-///
-/// Exact originals are transferred natively against Berea's own `/mcp` with
-/// the installation key instead (see the plugin README): `export_original`
-/// for rasters and supplementary files, and `create_download_url` pinned by
-/// `original_digest` for managed PDF originals, handled in process.
-const EXCLUDED: &[&str] = &["read_original", "export_original", "create_download_url"];
+const EXCLUDED: &[&str] = &["read_original", "export_original"];
+
+// The native description suggests a shell command and a native-only fallback.
+// Here the URL itself can be retained by the gateway before result processing.
+const DOWNLOAD_DESCRIPTION: &str = concat!(
+    "Mint a one-hour signed bearer URL for the exact, unsanitized original of a managed raster image/map, ",
+    "supplementary file or PDF. Switchboard history and pinned results may retain the URL. ",
+    "Use the evidence digest for images and supplements, original_digest for managed PDFs. ",
+    "GET the returned url directly without Authorization, cookies or redirects; verify bytes and sha256. ",
+    "Do not put the URL in command lines, logs, prompts or tool arguments.",
+);
 
 /// Parameters that carry source addresses. Berea keeps a raw query only as
 /// private transport data, but Switchboard may persist tool arguments before
@@ -93,7 +94,11 @@ fn definition(tool: &Tool) -> ToolDefinition {
              Pass a returned revision_id or locator to berea_read, berea_inspect or berea_outline. ",
         );
     }
-    description.push_str(tool.description.trim());
+    description.push_str(if tool.name == "create_download_url" {
+        DOWNLOAD_DESCRIPTION
+    } else {
+        tool.description.trim()
+    });
     if ADDRESS_PARAMS.iter().any(|(op, _)| *op == tool.name) {
         description.push_str(ADDRESS_NOTE);
     }

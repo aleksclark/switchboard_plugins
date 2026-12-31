@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -23,10 +24,8 @@ import (
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
 
-// Operations the plugin must never expose: embedded original bytes and
-// signed bearer download links do not belong in a gateway that caps
-// responses at 50 KB and records call history.
-var bereaExcluded = []string{"read_original", "export_original", "create_download_url"}
+// Original bytes still travel outside the gateway, not as embedded resources.
+var bereaExcluded = []string{"read_original", "export_original"}
 
 type bereaTool struct {
 	Name        string
@@ -122,7 +121,7 @@ func (p *bereaPlugin) execute(tool string, args map[string]any) bereaOutput {
 	}
 	var out bereaOutput
 	if err := json.Unmarshal([]byte(raw), &out); err != nil {
-		p.t.Fatalf("%s: bad output %s: %v", tool, raw, err)
+		p.t.Fatalf("%s: bad output: %v", tool, err)
 	}
 	return out
 }
@@ -151,8 +150,15 @@ func checkBereaCatalog(t *testing.T, tools map[string]bereaTool) {
 			t.Errorf("berea_%s exposed", op)
 		}
 	}
+	download := tools["berea_create_download_url"]
+	if !slices.Equal(download.Required, []string{"revision_id", "digest", "rendition"}) ||
+		!strings.Contains(download.Parameters["rendition"], "exact-original") ||
+		!strings.Contains(download.Parameters["digest"], "original_digest") ||
+		!strings.Contains(download.Description, "Switchboard history") {
+		t.Error("missing or incorrect signed download tool")
+	}
 	for _, tool := range tools {
-		for _, op := range bereaExcluded[1:] {
+		for _, op := range bereaExcluded {
 			if strings.Contains(tool.Description, op) {
 				t.Errorf("%s description points at excluded %s", tool.Name, op)
 			}
@@ -198,7 +204,6 @@ func checkBereaRefusals(t *testing.T, p *bereaPlugin, requests func() int32) {
 		args map[string]any
 		want string
 	}{
-		{"berea_create_download_url", map[string]any{"revision_id": "rev_" + strings.Repeat("0", 64), "digest": "sha256:" + strings.Repeat("0", 64), "rendition": "exact-original"}, "unknown tool"},
 		{"berea_export_original", map[string]any{"revision_id": "rev_x", "digest": "sha256:x", "rendition": "exact-original"}, "unknown tool"},
 		{"berea_read_original", map[string]any{"revision_id": "rev_x"}, "unknown tool"},
 		{"berea_submit_import", map[string]any{"mode": "reference", "urls": "https://www.example.gov/data/file.csv?token=secret-q"}, "query-bearing addresses are not accepted"},
@@ -218,9 +223,11 @@ func checkBereaRefusals(t *testing.T, p *bereaPlugin, requests func() int32) {
 // TestBereaWASM drives the built berea artifact's real exports against a
 // loopback fixture that speaks Berea's stateless MCP Streamable HTTP dialect
 // (SSE responses to a single POST, bearer key, no initialize). Result shapes
-// follow Berea 57a13f4 as observed by TestBereaWASMLocalBerea.
+// follow Berea d1d51ce as observed by TestBereaWASMLocalBerea.
 func TestBereaWASM(t *testing.T) {
 	const key = "fixture-berea-key"
+	const link = "https://berea.example.test/fixture?expires=1&signature=synthetic"
+	rev, digest := "rev_"+strings.Repeat("a", 64), "sha256:"+strings.Repeat("b", 64)
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
@@ -285,6 +292,9 @@ func TestBereaWASM(t *testing.T) {
 			}
 			want(`{"query":"nile","limit":3}`)
 			result = structured(map[string]any{"items": []any{map[string]any{"revision_id": "rev-1", "title": "The Nile"}}})
+		case "create_download_url":
+			want(fmt.Sprintf(`{"revision_id":%q,"digest":%q,"rendition":"exact-original"}`, rev, digest))
+			result = structured(map[string]any{"url": link, "revision_id": rev, "digest": digest, "ttl_seconds": 3600, "content_type": "image/png"})
 		case "preview":
 			result = map[string]any{"content": []any{
 				map[string]any{"type": "image", "data": "/9j/AAAA", "mimeType": "image/jpeg"},
@@ -346,6 +356,10 @@ func TestBereaWASM(t *testing.T) {
 		t.Fatal("discovery, configure or health spent a request")
 	}
 
+	manifest := p.object("berea_create_download_url", map[string]any{"revision_id": rev, "digest": digest, "rendition": "exact-original"})
+	if manifest["url"] != link || manifest["ttl_seconds"] != float64(3600) || manifest["digest"] != digest || calls.Load() != 1 {
+		t.Fatal("signed download manifest not forwarded intact in one call")
+	}
 	if out := p.execute("berea_discover", map[string]any{"query": "nile", "limit": "3"}); out.IsError || !strings.Contains(out.Data, `"revision_id":"rev-1"`) {
 		t.Fatalf("discover: %+v", out)
 	}
@@ -411,6 +425,44 @@ func TestBereaWASM(t *testing.T) {
 	}
 }
 
+// Only the mint goes through the authenticated plugin. Never print the returned
+// manifest, request URL, or a transport error containing it, even on failure.
+func checkBereaDownload(t *testing.T, p *bereaPlugin, base, rev string) {
+	t.Helper()
+	want := []byte("x,y\n" + strings.Repeat("1,2\n", 20000))
+	hash := fmt.Sprintf("%x", sha256.Sum256(want))
+	args := map[string]any{"revision_id": rev, "digest": "sha256:" + hash, "rendition": "exact-original"}
+	out := p.execute("berea_create_download_url", args)
+	var m struct {
+		URL, Method, SHA256, Digest, Rendition string
+		Revision                               string    `json:"revision_id"`
+		Issued                                 time.Time `json:"issued_at"`
+		Expires                                time.Time `json:"expires_at"`
+		TTL                                    int       `json:"ttl_seconds"`
+		Bytes                                  int
+	}
+	if out.IsError || len(out.Media) != 0 || len(out.Data) > 50*1024 || json.Unmarshal([]byte(out.Data), &m) != nil ||
+		m.Method != "GET" || m.Revision != rev || m.Digest != args["digest"] || m.SHA256 != hash || m.Bytes != len(want) ||
+		m.Rendition != "exact-original" || m.TTL != 3600 || m.Expires.Sub(m.Issued) != time.Hour ||
+		!strings.HasPrefix(m.URL, base+"/download/v1/exact-original/"+rev+"/"+hash+"/") {
+		t.Fatal("invalid signed download manifest for the seeded supplement")
+	}
+	client := http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Get(m.URL)
+	if err != nil {
+		t.Fatal("unauthenticated download failed")
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, int64(len(want)+1)))
+	if err != nil || resp.StatusCode != http.StatusOK || !bytes.Equal(data, want) || fmt.Sprintf("%x", sha256.Sum256(data)) != m.SHA256 {
+		t.Fatal("downloaded bytes or SHA-256 differ from the seeded supplement")
+	}
+	args["digest"] = "sha256:" + strings.Repeat("0", 64)
+	if stale := p.execute("berea_create_download_url", args); !stale.IsError || !strings.Contains(stale.Data, "revision_changed") {
+		t.Fatal("Berea did not reject the stale original digest")
+	}
+}
+
 // TestBereaWASMLocalBerea drives the built artifact against a real Berea
 // started by plugins/berea/scripts/local-berea.sh: a private offline
 // instance with a fresh database, a synthetic key and loopback-only
@@ -465,6 +517,8 @@ func TestBereaWASMLocalBerea(t *testing.T) {
 	previous := httpClient
 	httpClient = &http.Client{Transport: countingTransport{&requests, http.DefaultTransport}, Timeout: 30 * time.Second}
 	defer func() { httpClient = previous }()
+
+	checkBereaDownload(t, p, base, os.Getenv("BEREA_LOCAL_REVISION"))
 
 	// Provider metadata: versioned capabilities and the registry's quotas.
 	webProvider := func() map[string]any {

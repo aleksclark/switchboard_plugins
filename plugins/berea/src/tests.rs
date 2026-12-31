@@ -63,21 +63,29 @@ fn catalog_exposes_every_operation_with_prefixed_names() {
             );
         }
     }
-    // Embedded originals and bearer-returning download links never pass
-    // through Switchboard.
-    for excluded in ["read_original", "export_original", "create_download_url"] {
+    // Embedded original bytes still bypass Switchboard.
+    for excluded in ["read_original", "export_original"] {
         let name = format!("berea_{excluded}");
         assert!(defs.iter().all(|d| d.name != name), "{name} exposed");
         assert!(catalog::find(&name).is_none(), "{name} callable");
     }
     for d in &defs {
         assert!(
-            !d.description.contains("create_download_url")
-                && !d.description.contains("export_original"),
+            !d.description.contains("read_original") && !d.description.contains("export_original"),
             "{} points at an excluded operation",
             d.name
         );
     }
+    let download = defs
+        .iter()
+        .find(|d| d.name == "berea_create_download_url")
+        .unwrap();
+    assert_eq!(download.required, ["revision_id", "digest", "rendition"]);
+    assert!(download.parameters["rendition"].contains("exact-original"));
+    assert!(download.parameters["digest"].contains("original_digest"));
+    assert!(download.description.contains("one-hour signed bearer URL"));
+    assert!(download.description.contains("Switchboard history"));
+    assert!(download.description.ends_with("[read-only]"));
     for added in [
         "berea_list_web_domains",
         "berea_get_web_domain",
@@ -360,9 +368,9 @@ fn rejects_uncoercible_arguments_without_a_request() {
             "argument url: query-bearing addresses are not accepted",
         ),
         (
-            "berea_create_download_url",
-            json!({"revision_id": "rev_x", "digest": "sha256:00", "rendition": "exact-original"}),
-            "unknown tool berea_create_download_url",
+            "berea_read_original",
+            json!({"revision_id": "rev_x"}),
+            "unknown tool berea_read_original",
         ),
         (
             "berea_export_original",
@@ -387,6 +395,41 @@ fn rejects_uncoercible_arguments_without_a_request() {
             out.data
         );
     }
+}
+
+#[test]
+fn download_returns_the_structured_manifest_and_preserves_stale_pin_errors() {
+    let input = json!({
+        "revision_id": format!("rev_{}", "a".repeat(64)),
+        "digest": format!("sha256:{}", "b".repeat(64)),
+        "rendition": "exact-original",
+    });
+    let manifest = json!({
+        "revision_id": input["revision_id"], "digest": input["digest"],
+        "rendition": "exact-original", "content_type": "application/pdf",
+        "url": "https://berea.example.test/fixture?expires=1&signature=synthetic",
+        "ttl_seconds": 3600, "bytes": 12345, "sha256": "b".repeat(64),
+    });
+    let reply = sse(json!({"jsonrpc": "2.0", "id": 1, "result": {
+        "content": [{"type":"text", "text":"human-readable instructions"}],
+        "structuredContent": manifest,
+    }}));
+    let (out, sent) = run(
+        "berea_create_download_url",
+        input.clone(),
+        response(200, &reply),
+    );
+    assert_eq!(sent["params"]["name"], "create_download_url");
+    assert_eq!(sent["params"]["arguments"], input);
+    assert!(!out.is_error && out.media.is_empty());
+    assert_eq!(serde_json::from_str::<Value>(&out.data).unwrap(), manifest);
+
+    let stale = json!({"error":{"code":"revision_changed"}});
+    let reply = sse(json!({"jsonrpc": "2.0", "id": 1, "result": {
+        "isError": true, "content": [{"type":"text", "text":stale.to_string()}],
+    }}));
+    let (out, _) = run("berea_create_download_url", input, response(200, &reply));
+    assert!(out.is_error && out.data.contains("revision_changed"));
 }
 
 #[test]
@@ -574,7 +617,7 @@ fn oversized_images_are_dropped_with_guidance() {
         "{note}"
     );
     assert!(
-        note.contains("natively") && !note.contains("berea_create_download_url"),
+        note.contains("berea_create_download_url") && note.contains("history"),
         "{note}"
     );
     let total = out.data.len()

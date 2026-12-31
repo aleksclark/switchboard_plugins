@@ -44,6 +44,8 @@ if [[ $action == test ]]; then
         echo "build berea_wasm.wasm first" >&2
         exit 1
     }
+    cp "$repo/plugins/berea/scripts/seed-download.go" "$work/src/seed-download.go"
+    go -C "$work/src" build -trimpath -o "$work/seed-download" ./seed-download.go
     go -C "$repo/tools/wasm-debug" test -c -o "$work/wasm-debug.test" .
 fi
 
@@ -52,8 +54,6 @@ fi
 # refuses to run as root).
 cat >"$work/inner.sh" <<'INNER'
 set -euo pipefail
-unset PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE PGSERVICE
-for name in "${!BEREA_@}"; do unset "$name"; done
 key=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')
 addr=127.0.0.1:18780
 dsn="host=$WORK/sock user=berea dbname=berea sslmode=disable"
@@ -66,9 +66,12 @@ stop() {
 trap stop EXIT
 createdb -h "$WORK/sock" -U berea berea
 cd "$WORK"
-env -i PATH="$PATH" HOME="$WORK" BEREA_DATABASE_URL="$dsn" BEREA_ROOT_ID=local BEREA_MOUNT="$WORK/books" \
-    "$WORK/berea" migrate
-env -i PATH="$PATH" HOME="$WORK" BEREA_KEY="$key" BEREA_ADDR="$addr" BEREA_DATABASE_URL="$dsn" \
+BEREA_DATABASE_URL="$dsn" BEREA_ROOT_ID=local BEREA_MOUNT="$WORK/books" "$WORK/berea" migrate
+if [[ $ACTION == test ]]; then
+    revision=$("$WORK/seed-download")
+fi
+# Pass the synthetic key through the environment, not env(1)'s argv.
+BEREA_KEY="$key" BEREA_ADDR="$addr" BEREA_DATABASE_URL="$dsn" BEREA_DOWNLOAD_ORIGIN="http://$addr" \
     BEREA_ROOT_ID=local BEREA_MOUNT="$WORK/books" BEREA_OBJECTS="$WORK/objects" BEREA_WEB_PROFILE=tn \
     "$WORK/berea" serve >"$WORK/serve.log" 2>&1 &
 server=$!
@@ -79,14 +82,16 @@ for _ in $(seq 100); do
 done
 case $ACTION in
 catalog)
-    BEREA_URL="http://$addr" BEREA_KEY="$key" python3 "$REPO/plugins/berea/scripts/update-catalog.py" ;;
+    BEREA_URL="http://$addr" BEREA_KEY="$key" "$PYTHON" "$REPO/plugins/berea/scripts/update-catalog.py" ;;
 test)
     cd "$REPO/tools/wasm-debug"
-    BEREA_LOCAL_URL="http://$addr" BEREA_LOCAL_KEY="$key" \
+    BEREA_LOCAL_URL="http://$addr" BEREA_LOCAL_KEY="$key" BEREA_LOCAL_REVISION="$revision" \
         "$WORK/wasm-debug.test" -test.run '^TestBereaWASMLocalBerea$' -test.count=1 -test.v ;;
 esac
 INNER
-export WORK=$work REPO=$repo ACTION=$action
-unshare --user --map-root-user --net bash -c \
+# Resolve version-manager shims before clearing the environment and changing HOME.
+python=$(python3 -c 'import sys; print(sys.executable)')
+env -i PATH="$PATH" HOME="$work" WORK="$work" REPO="$repo" ACTION="$action" PYTHON="$python" \
+    unshare --user --map-root-user --net bash -c \
     'ip link set lo up && unshare --user --map-user="$1" --map-group="$2" bash "$WORK/inner.sh"' \
     _ "$(id -u)" "$(id -g)"
