@@ -190,13 +190,14 @@ func checkBereaCatalog(t *testing.T, tools map[string]bereaTool) {
 	}
 	for _, name := range []string{"berea_create_web_domain", "berea_update_web_domain"} {
 		rules := tools[name].Parameters["rules"]
-		if !strings.Contains(rules, "xml_profile?: jats-inert-v1") || !strings.Contains(rules, "no prefix or query scope") ||
+		if !strings.Contains(rules, "xml_profile?: jats-inert-v1|jats-inert-v2") || !strings.Contains(rules, "Exact, query-free XML rules only") ||
 			strings.Contains(tools[name].Parameters["asset_rules"], "xml_profile") {
 			t.Errorf("%s lacks exact XML-only profile guidance", name)
 		}
 	}
 	submit := tools["berea_submit_import"]
-	if !strings.Contains(submit.Parameters["xml_profile"], "xml_profile_source_id") || slices.Contains(submit.Required, "xml_profile") {
+	if !strings.Contains(submit.Parameters["xml_profile"], "jats-inert-v1|jats-inert-v2") ||
+		!strings.Contains(submit.Parameters["xml_profile"], "xml_profile_source_id") || slices.Contains(submit.Required, "xml_profile") {
 		t.Error("expected optional, separately bound JATS submission")
 	}
 	if !strings.Contains(tools["berea_discover"].Parameters["form"], "supplement") ||

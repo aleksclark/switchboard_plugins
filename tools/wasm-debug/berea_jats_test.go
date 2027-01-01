@@ -10,7 +10,7 @@ import (
 )
 
 // local-berea.sh starts a disposable real Berea service with only the publisher
-// transport replaced. Both XML readers see the very same generated article.
+// transport replaced. Strict and profiled jobs see the same generated article.
 func TestBereaWASMLocalJATS(t *testing.T) {
 	addr, key := os.Getenv("BEREA_JATS_ADDR"), os.Getenv("BEREA_JATS_KEY")
 	if addr == "" && key == "" {
@@ -20,12 +20,24 @@ func TestBereaWASMLocalJATS(t *testing.T) {
 	if err != nil || host != "127.0.0.1" || key == "" {
 		t.Fatal("expected a private loopback service")
 	}
-	p := loadBerea(t, key)
+	p := loadBerea(t, key, "never-fetch-private-marker", "xml-stylesheet", "JATS-journalpublishing1-3.dtd")
 	if p.configure("http://"+addr, key) != "" {
 		t.Fatal("configure failed")
 	}
-	const endpoint = "https://journals.example.org/render"
-	const profile = "jats-inert-v1"
+	const endpoint = "https://reports.example.gov/survey/render"
+	const strictID = "web:ed77a88c5d17f1b884a2eb05040af2e67ec3cc83d2760b3a726e6e351dfe2b6d"
+	profile := os.Getenv("BEREA_JATS_PROFILE")
+	modern := os.Getenv("BEREA_JATS_MODERN") == "true"
+	reader, other := "berea-jats/1", "jats-inert-v2"
+	wantSource := "web:508ba966c628745c851041d5b3dcb36ac6c0d49b0be0116016f7598b089e17de"
+	switch profile {
+	case "jats-inert-v1":
+	case "jats-inert-v2":
+		reader, other = "berea-jats/2", "jats-inert-v1"
+		wantSource = "web:3927be149759d13e63da28589a07c180970bfcd80c1d4fb1e9916e4d18185aca"
+	default:
+		t.Fatal("missing test profile")
+	}
 	target := func() map[string]any {
 		t.Helper()
 		page := p.object("berea_list_providers", map[string]any{"limit": 50})
@@ -35,8 +47,9 @@ func TestBereaWASMLocalJATS(t *testing.T) {
 				continue
 			}
 			docs := provider["configuration"].(map[string]any)["structured_documents"].(map[string]any)
-			if docs["xml_profiles"].(map[string]any)[profile] != "berea-jats/1" {
-				t.Fatal("web provider did not advertise the JATS reader")
+			profiles := docs["xml_profiles"].(map[string]any)
+			if profiles["jats-inert-v1"] != "berea-jats/1" || profiles["jats-inert-v2"] != "berea-jats/2" {
+				t.Fatal("web provider did not advertise both JATS readers")
 			}
 			for _, value := range provider["targets"].([]any) {
 				v := value.(map[string]any)
@@ -56,31 +69,38 @@ func TestBereaWASMLocalJATS(t *testing.T) {
 			t.Fatalf("%s: expected invalid_request, got isError=%t code=%q", tool, out.IsError, failure.Error.Code)
 		}
 	}
-	for _, rule := range []string{
-		`{"url":"https://journals.example.org/","kind":"xml","prefix":true,"xml_profile":"jats-inert-v1"}`,
-		`{"url":"https://journals.example.org/report.xml","kind":"xml","query":true,"xml_profile":"jats-inert-v1"}`,
+	const rule = `{"url":"` + endpoint + `","kind":"xml","endpoint":true,"xml_profile":%q}`
+	for _, rules := range []string{
+		fmt.Sprintf(`[{"url":"https://reports.example.gov/","kind":"xml","prefix":true,"xml_profile":%q}]`, profile),
+		fmt.Sprintf(`[{"url":"https://reports.example.gov/report.xml","kind":"xml","query":true,"xml_profile":%q}]`, profile),
+		fmt.Sprintf("["+rule+","+rule+"]", profile, other),
 	} {
-		refuse("berea_create_web_domain", map[string]any{"hosts": "journals.example.org", "rules": "[" + rule + "]"})
+		refuse("berea_create_web_domain", map[string]any{"hosts": "reports.example.gov", "rules": rules})
 	}
-	entry := p.object("berea_create_web_domain", map[string]any{"hosts": "journals.example.org", "rate_limit": 10,
-		"rules": `[{"url":"https://journals.example.org/render","kind":"xml","endpoint":true}]`})
+	const plainRules = `[{"url":"` + endpoint + `","kind":"xml","endpoint":true}]`
+	entry := p.object("berea_create_web_domain", map[string]any{"hosts": "reports.example.gov", "rate_limit": 10, "rules": plainRules})
 	strict := target()
 	id, _ := strict["target_id"].(string)
-	if id == "" || strict["xml_profile"] != nil || strict["xml_profile_source_id"] != nil {
+	if id != strictID || strict["xml_profile"] != nil || strict["xml_profile_source_id"] != nil {
 		t.Fatal("unapproved target advertised a profile")
 	}
 	request := func(requestID string) map[string]any {
 		return map[string]any{"mode": "ingest", "provider_id": "web", "target_id": id, "xml_profile": profile, "request_id": requestID}
 	}
 	refuse("berea_submit_import", request("no-approval"))
-	p.object("berea_update_web_domain", map[string]any{"domain": entry["domain"], "expected_version": fmt.Sprint(entry["version"]),
-		"rules": `[{"url":"https://journals.example.org/render","kind":"xml","endpoint":true,"xml_profile":"jats-inert-v1"}]`})
+	update := func(rules string) {
+		entry = p.object("berea_update_web_domain", map[string]any{"domain": entry["domain"], "expected_version": fmt.Sprint(entry["version"]), "rules": rules})
+	}
+	update(fmt.Sprintf("["+rule+"]", profile))
 	approved := target()
 	source, _ := approved["xml_profile_source_id"].(string)
-	if approved["target_id"] != id || approved["xml_profile"] != profile || source == "" || source == id {
+	if approved["target_id"] != id || approved["xml_profile"] != profile || source != wantSource {
 		t.Fatal("eligible descriptor did not bind distinct strict and profile identities")
 	}
-	for field, value := range map[string]any{"mode": "reference", "refresh": true, "include_figures": true, "xml_profile": "unknown"} {
+	mismatched := request("wrong-version")
+	mismatched["xml_profile"] = other
+	refuse("berea_submit_import", mismatched)
+	for field, value := range map[string]any{"mode": "reference", "refresh": true, "include_figures": true, "xml_profile": "unknown", "target_id": source} {
 		bad := request("invalid-" + field)
 		bad[field] = value
 		refuse("berea_submit_import", bad)
@@ -113,15 +133,39 @@ func TestBereaWASMLocalJATS(t *testing.T) {
 	omitted := request("strict")
 	delete(omitted, "xml_profile")
 	failed := wait(omitted)
-	if failed["state"] != "failed" || failed["error"] != "xml_directive" || failed["source_id"] != id || failed["xml_profile"] != nil {
-		t.Fatal("omission must retain strict directive refusal")
+	strictError := "xml_directive"
+	if modern {
+		strictError = "xml_instruction"
 	}
+	if failed["state"] != "failed" || failed["error"] != strictError || failed["source_id"] != id || failed["xml_profile"] != nil {
+		t.Fatalf("unexpected strict XML result: state=%v error=%v", failed["state"], failed["error"])
+	}
+	refuse("berea_submit_import", request("strict")) // never reuse a request ID across readers
 	job := wait(request("profiled"))
-	if job["state"] != "completed" || job["source_id"] != source || job["xml_profile"] != profile || job["job_id"] == failed["job_id"] || job["revision_id"] == nil {
+	if job["source_id"] != source || job["xml_profile"] != profile || job["job_id"] == failed["job_id"] {
+		t.Fatal("profile job was not bound to the advertised identity")
+	}
+	// Removing the opt-in must neither retarget nor erase a previous job.
+	update(plainRules)
+	for _, previous := range []map[string]any{failed, job} {
+		old := p.object("berea_get_job", map[string]any{"job_id": previous["job_id"]})
+		for _, field := range []string{"source_id", "job_id", "xml_profile", "state", "error", "revision_id"} {
+			if old[field] != previous[field] {
+				t.Fatalf("old job changed %s", field)
+			}
+		}
+	}
+	if modern && profile == "jats-inert-v1" {
+		if job["state"] != "failed" || job["error"] != "xml_instruction" || job["revision_id"] != nil {
+			t.Fatal("v1 must not silently upgrade on a processing instruction")
+		}
+		return
+	}
+	if job["state"] != "completed" || job["revision_id"] == nil {
 		t.Fatalf("profiled job: state=%v error=%v", job["state"], job["error"])
 	}
 	out := p.object("berea_inspect_evidence", map[string]any{"revision_id": job["revision_id"]})
-	if out["reader_version"] != "berea-jats/1" || out["source_id"] != source || out["revision_id"] != job["revision_id"] || out["title"] != "Synthetic measurements" {
+	if out["reader_version"] != reader || out["source_id"] != source || out["revision_id"] != job["revision_id"] || out["title"] != "Synthetic measurements" {
 		t.Fatal("wrong profiled evidence")
 	}
 }
