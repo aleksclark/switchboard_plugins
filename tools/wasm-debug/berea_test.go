@@ -188,6 +188,17 @@ func checkBereaCatalog(t *testing.T, tools map[string]bereaTool) {
 	if _, ok := tools["berea_update_web_domain"].Parameters["asset_rules"]; !ok {
 		t.Error("update_web_domain lacks asset_rules")
 	}
+	for _, name := range []string{"berea_create_web_domain", "berea_update_web_domain"} {
+		rules := tools[name].Parameters["rules"]
+		if !strings.Contains(rules, "xml_profile?: jats-inert-v1") || !strings.Contains(rules, "no prefix or query scope") ||
+			strings.Contains(tools[name].Parameters["asset_rules"], "xml_profile") {
+			t.Errorf("%s lacks exact XML-only profile guidance", name)
+		}
+	}
+	submit := tools["berea_submit_import"]
+	if !strings.Contains(submit.Parameters["xml_profile"], "xml_profile_source_id") || slices.Contains(submit.Required, "xml_profile") {
+		t.Error("expected optional, separately bound JATS submission")
+	}
 	if !strings.Contains(tools["berea_discover"].Parameters["form"], "supplement") ||
 		!strings.Contains(tools["berea_search_evidence"].Parameters["kind"], "supplement") {
 		t.Error("supplement filters missing")
@@ -242,7 +253,7 @@ func checkBereaRefusals(t *testing.T, p *bereaPlugin, requests func() int32) {
 // TestBereaWASM drives the built berea artifact's real exports against a
 // loopback fixture that speaks Berea's stateless MCP Streamable HTTP dialect
 // (SSE responses to a single POST, bearer key, no initialize). Result shapes
-// follow Berea 9b99f80 as observed by TestBereaWASMLocalBerea.
+// cover the core operations; TestBereaWASMLocalJATS exercises profile selection.
 func TestBereaWASM(t *testing.T) {
 	const key = "fixture-berea-key"
 	const link = "https://berea.example.test/fixture?expires=1&signature=synthetic"

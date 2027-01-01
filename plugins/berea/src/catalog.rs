@@ -168,6 +168,15 @@ fn describe_param(prop: &Value) -> String {
     if matches!(ty, "object" | "array") {
         out.push_str(" Shape: ");
         out.push_str(&shape(prop, 0));
+        // The flattened shape loses nested descriptions and conditionals.
+        // Keep the server's eligibility restrictions visible on registry rules.
+        if let Some(note) = prop
+            .pointer("/items/properties/xml_profile/description")
+            .and_then(Value::as_str)
+        {
+            out.push_str(" xml_profile: ");
+            out.push_str(note);
+        }
     }
     out
 }
@@ -252,19 +261,7 @@ pub fn coerce_args(
     tool: &Tool,
     args: HashMap<String, Value>,
 ) -> Result<Map<String, Value>, String> {
-    let props = properties(&tool.input_schema);
-    let mut out = Map::new();
-    for (name, value) in args {
-        if value.is_null() {
-            continue;
-        }
-        let value = match props.and_then(|p| p.get(&name)) {
-            Some(prop) => coerce(prop, value).map_err(|e| format!("argument {name}: {e}"))?,
-            None => value,
-        };
-        out.insert(name, value);
-    }
-    Ok(out)
+    coerce_object(&tool.input_schema, args).map_err(|e| format!("argument {e}"))
 }
 
 fn coerce(schema: &Value, value: Value) -> Result<Value, String> {
@@ -317,18 +314,28 @@ fn coerce(schema: &Value, value: Value) -> Result<Value, String> {
     }
 }
 
-fn coerce_object(schema: &Value, map: Map<String, Value>) -> Result<Map<String, Value>, String> {
+fn coerce_object(
+    schema: &Value,
+    fields: impl IntoIterator<Item = (String, Value)>,
+) -> Result<Map<String, Value>, String> {
     let props = properties(schema);
-    map.into_iter()
-        .filter(|(_, v)| !v.is_null())
-        .map(|(k, v)| {
-            let v = match props.and_then(|p| p.get(&k)) {
-                Some(prop) => coerce(prop, v).map_err(|e| format!("{k}: {e}"))?,
-                None => v,
-            };
-            Ok((k, v))
-        })
-        .collect()
+    let mut out = Map::new();
+    for (name, value) in fields {
+        if value.is_null() {
+            // A malformed profile is not a request for the strict reader.
+            // This applies to both submit_import and nested registry rules.
+            if name == "xml_profile" {
+                return Err("xml_profile: expected a profile or omission".into());
+            }
+            continue;
+        }
+        let value = match props.and_then(|p| p.get(&name)) {
+            Some(prop) => coerce(prop, value).map_err(|e| format!("{name}: {e}"))?,
+            None => value,
+        };
+        out.insert(name, value);
+    }
+    Ok(out)
 }
 
 fn coerce_array(schema: &Value, items: Vec<Value>) -> Result<Vec<Value>, String> {
