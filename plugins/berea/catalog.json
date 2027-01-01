@@ -220,6 +220,11 @@
      "description": "Optional narrow scope. Omit (or send []) for the default: HTML pages, PDFs and embedded JPEG/PNG figures anywhere on each listed host.",
      "items": {
       "additionalProperties": false,
+      "if": {
+       "required": [
+        "xml_profile"
+       ]
+      },
       "properties": {
        "endpoint": {
         "description": "Explicit opt-in: give kind to server-page addresses whose extension derives another kind (e.g. article/figure/image?… as image, article/file?… as supplement). Default false keeps historical kind-by-extension semantics.",
@@ -253,12 +258,32 @@
         "description": "https address on one of the entry's exact hosts, without query or fragment. With prefix true it must end in / and covers every address below it; otherwise it approves that one address.",
         "maxLength": 1029,
         "type": "string"
+       },
+       "xml_profile": {
+        "description": "Optional isolated JATS reader profile. Exact XML rules only; no prefix or query scope.",
+        "enum": [
+         "jats-inert-v1"
+        ],
+        "type": "string"
        }
       },
       "required": [
        "url",
        "kind"
       ],
+      "then": {
+       "properties": {
+        "kind": {
+         "const": "xml"
+        },
+        "prefix": {
+         "const": false
+        },
+        "query": {
+         "const": false
+        }
+       }
+      },
       "type": "object"
      },
      "maxItems": 32,
@@ -2055,6 +2080,11 @@
   "description": "Ingest one search_catalog candidate_id with mode ingest, register or ingest approved sources by URL, or select links by directory_revision_id and link_positions. Reference stores addresses without fetching. XML/JATS requires an explicit xml rule and never schedules assets. Ingest of an article or approved HTML page also queues its approved figures unless include_figures is false.",
   "inputSchema": {
    "additionalProperties": false,
+   "if": {
+    "required": [
+     "xml_profile"
+    ]
+   },
    "oneOf": [
     {
      "required": [
@@ -2138,11 +2168,37 @@
      "maxItems": 64,
      "minItems": 1,
      "type": "array"
+    },
+    "xml_profile": {
+     "description": "Only with mode ingest, provider_id web and an exact target_id advertising this xml_profile. No other selectors, figures or refresh. Selects a separate source matching xml_profile_source_id; omission keeps strict XML. Never selected automatically.",
+     "enum": [
+      "jats-inert-v1"
+     ],
+     "type": "string"
     }
    },
    "required": [
     "mode"
    ],
+   "then": {
+    "properties": {
+     "candidate_id": false,
+     "include_figures": false,
+     "mode": {
+      "const": "ingest"
+     },
+     "provider_id": {
+      "const": "web"
+     },
+     "refresh": {
+      "const": false
+     }
+    },
+    "required": [
+     "provider_id",
+     "target_id"
+    ]
+   },
    "type": "object"
   },
   "name": "submit_import"
@@ -2242,6 +2298,11 @@
      "description": "Optional narrow scope. Omit (or send []) for the default: HTML pages, PDFs and embedded JPEG/PNG figures anywhere on each listed host.",
      "items": {
       "additionalProperties": false,
+      "if": {
+       "required": [
+        "xml_profile"
+       ]
+      },
       "properties": {
        "endpoint": {
         "description": "Explicit opt-in: give kind to server-page addresses whose extension derives another kind (e.g. article/figure/image?… as image, article/file?… as supplement). Default false keeps historical kind-by-extension semantics.",
@@ -2275,12 +2336,32 @@
         "description": "https address on one of the entry's exact hosts, without query or fragment. With prefix true it must end in / and covers every address below it; otherwise it approves that one address.",
         "maxLength": 1029,
         "type": "string"
+       },
+       "xml_profile": {
+        "description": "Optional isolated JATS reader profile. Exact XML rules only; no prefix or query scope.",
+        "enum": [
+         "jats-inert-v1"
+        ],
+        "type": "string"
        }
       },
       "required": [
        "url",
        "kind"
       ],
+      "then": {
+       "properties": {
+        "kind": {
+         "const": "xml"
+        },
+        "prefix": {
+         "const": false
+        },
+        "query": {
+         "const": false
+        }
+       }
+      },
       "type": "object"
      },
      "maxItems": 32,

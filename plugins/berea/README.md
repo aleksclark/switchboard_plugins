@@ -21,6 +21,25 @@ Check `berea_list_providers` → web → `configuration.structured_documents` fo
 - **Inspect a pinned revision:** `berea_inspect_evidence` returns ordered blocks and, for structured documents, `claims` with source, scope and possible conflicts. Only `scope: "document"` describes this work. `blocked_assets` aggregates static observations such as host, path pattern, reason and count. These are not approved links, probes or fetch instructions. Use small `limit`/`offset` pages for large documents; the gateway's 50 KB limit still applies.
 - **XML/JATS and selection:** XML requires an explicit `kind: "xml"` domain rule and does not schedule asset downloads. Use `berea_list_links` to find approved, selectable links on a captured HTML or XML revision, then `berea_submit_import` with `directory_revision_id` and `link_positions`. Do not submit private source addresses as tool arguments.
 
+## Optional JATS reader: two explicit opt-ins
+
+Before changing registry rules, check that the running web provider's `configuration.structured_documents.xml_profiles` maps `jats-inert-v1` to `berea-jats/1`. A newer plugin catalog alone is not proof: older servers may ignore an unknown rule field. Ordinary XML imports use the strict `berea-xml/1` reader. A refusal is **not** permission to change a registry rule or retry using another parser. The plugin never selects a profile automatically.
+
+1. An authorized operator may set `xml_profile: "jats-inert-v1"` on an exact `kind: "xml"` rule in `berea_create_web_domain` or `berea_update_web_domain`. The rule must be query-free and cannot use `prefix: true` or `query: true`. For an extensionless endpoint, also set `endpoint: true`. Preserve unrelated rules and supply the current `expected_version` on update. This is not an asset rule or a domain-wide default.
+2. Check `berea_list_providers` → `items[id=web].targets[]`. Select the exact XML target only if it advertises both `xml_profile: "jats-inert-v1"` and `xml_profile_source_id`. For a requested profiled import, pass just these arguments to `berea_submit_import`:
+
+   ```json
+   {
+     "mode": "ingest",
+     "provider_id": "web",
+     "target_id": "<advertised target_id>",
+     "xml_profile": "jats-inert-v1",
+     "request_id": "<fresh request ID>"
+   }
+   ```
+
+Do not combine the profile with URLs, directory selections, candidates, refresh or figure flags. Omitting `xml_profile` still requests strict XML, even on an eligible target. An explicit `null` is rejected, not treated as omission. Strict and profiled imports have distinct source, job and cache identities; use the returned `job_id` with `berea_get_job`, not the advertised `target_id`. Check that the job has the requested `xml_profile`, the same XML kind and URL, and that its `source_id` matches the advertised `xml_profile_source_id`. After completion, check `reader_version: "berea-jats/1"` and the same source on `berea_inspect_evidence` for its `revision_id`. Neither reader fetches external declarations or schedules assets. Treat refusal codes as diagnostics, not a fallback trigger.
+
 ## Download an exact original
 
 Use **`berea_create_download_url`** when the client can reach Berea directly. The plugin uses its configured key to mint the link. The downloading client does **not** need a Berea key.
@@ -59,10 +78,10 @@ A running full-mode instance works too (the key comes from the environment, neve
 BEREA_URL=http://127.0.0.1:8780 BEREA_KEY=… plugins/berea/scripts/update-catalog.py
 ```
 
-The catalog matches Berea `9b99f80` (schema 26; 44 operations, 42 exposed). Deploy the compatible server and schema before releasing and installing the rebuilt plugin. Rediscover the tools after updating.
+The catalog matches Berea `71323ba` (schema 27; 44 operations, 42 exposed). Deploy the compatible server and schema before releasing and installing the rebuilt plugin. Rediscover the tools after updating.
 
 ## Tests
 
 - `cargo test -p berea-wasm` — catalog (exclusions, new rule/asset/supplement schemas), config validation, argument coercion, query-address refusal, provider/quota pass-through, SSE parsing, error mapping, key redaction, embedded resources, media budget.
 - `go -C tools/wasm-debug test -run Berea ./...` — the built WASM's real exports against a loopback fixture speaking Berea's MCP dialect, including signed URL forwarding, provider capabilities, quota edits, domain rules, supplement discovery and link selection, and refusals that never reach Berea (build with `RUSTFLAGS='-C link-arg=--allow-undefined' cargo build --target wasm32-wasip1 --release` first).
-- `plugins/berea/scripts/local-berea.sh <berea-checkout> <rev> test` — the built WASM against a real offline Berea (see above): catalog freshness against the served `tools/list`, isolated HTML and XML parsing, exact DOI lookup with coverage and conflicts, scoped inspection, sanitized asset observations, XML link selection, a signed one-hour download of a generated CSV larger than 50 KB (unauthenticated GET, byte and hash comparison, stale pin refusal), list_providers capabilities and quotas, create/get/update/delete of a domain with query, endpoint and asset-host rules through Berea's real registry, `set_acquisition_quota` including a stale edit, supplement `discover`/`search_evidence` filters, a reference-mode supplement selection, refusals and a wrong key. Requires PostgreSQL server binaries, unprivileged user namespaces and Berea's Linux/amd64 reader sandbox; skipped by the plain `go test`.
+- `plugins/berea/scripts/local-berea.sh <berea-checkout> <rev> test` — the built WASM against a real offline Berea (see above): catalog freshness against the served `tools/list`, isolated HTML and XML parsing, exact DOI lookup with coverage and conflicts, scoped inspection, sanitized asset observations, XML link selection, a signed one-hour download of a generated CSV larger than 50 KB (unauthenticated GET, byte and hash comparison, stale pin refusal), list_providers capabilities and quotas, create/get/update/delete of a domain with query, endpoint and asset-host rules through Berea's real registry, `set_acquisition_quota` including a stale edit, supplement `discover`/`search_evidence` filters, a reference-mode supplement selection, refusals and a wrong key. An additional test binary uses Berea's real registry, queue, worker and isolated reader with an in-memory publisher transport. It checks profile eligibility, invalid combinations, strict refusal and successful profiled import of the same synthetic article. Requires PostgreSQL server binaries, unprivileged user namespaces and Berea's Linux/amd64 reader sandbox; skipped by the plain `go test`.

@@ -13,7 +13,8 @@
 #   plugins/berea/scripts/local-berea.sh <berea-checkout> <rev> catalog
 #       regenerate plugins/berea/catalog.json from the real full-mode tools/list
 #   plugins/berea/scripts/local-berea.sh <berea-checkout> <rev> test
-#       run TestBereaWASMLocalBerea: the built berea_wasm.wasm against it
+#       run the built berea_wasm.wasm against the CLI and a second isolated
+#       queue/reader service using synthetic JATS publisher delivery
 #       (build first: RUSTFLAGS='-C link-arg=--allow-undefined'
 #        cargo build --target wasm32-wasip1 --release -p berea-wasm)
 #
@@ -48,6 +49,11 @@ if [[ $action == test ]]; then
     cp "$repo/plugins/berea/scripts/seed-evidence.go" "$work/src/seed-evidence.go"
     go -C "$work/src" build -trimpath -o "$work/seed-evidence" ./seed-evidence.go
     go -C "$repo/tools/wasm-debug" test -c -o "$work/wasm-debug.test" .
+    # The CLI above is unmodified. Only the additional test binary gets a
+    # synthetic HTTP transport for the worker and a separate database schema.
+    cp "$repo/plugins/berea/scripts/testdata/jats_publisher.go" "$work/src/internal/acquire/publicweb/"
+    cp "$repo/plugins/berea/scripts/testdata/jats_service_test.go" "$work/src/cmd/berea/"
+    go -C "$work/src" test -c -o "$work/jats-service.test" ./cmd/berea
 fi
 
 # The rest runs with loopback as the only network interface: an outer user
@@ -87,7 +93,10 @@ catalog)
 test)
     cd "$REPO/tools/wasm-debug"
     BEREA_LOCAL_URL="http://$addr" BEREA_LOCAL_KEY="$key" BEREA_LOCAL_REVISION="$revision" \
-        "$WORK/wasm-debug.test" -test.run '^TestBereaWASMLocalBerea$' -test.count=1 -test.v ;;
+        "$WORK/wasm-debug.test" -test.run '^TestBereaWASMLocalBerea$' -test.count=1 -test.v
+    cd "$WORK"
+    TMPDIR="$WORK" BEREA_TEST_DATABASE_URL="$dsn" \
+        "$WORK/jats-service.test" -test.run '^TestSwitchboardJATS$' -test.count=1 -test.v ;;
 esac
 INNER
 # Resolve version-manager shims before clearing the environment and changing HOME.
