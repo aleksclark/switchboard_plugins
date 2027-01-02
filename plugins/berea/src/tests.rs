@@ -110,7 +110,10 @@ fn catalog_exposes_every_operation_with_prefixed_names() {
         "{rules}"
     );
     assert!(rules.contains("query?: boolean") && rules.contains("endpoint?: boolean"));
-    assert!(rules.contains("xml_profile?: jats-inert-v1"), "{rules}");
+    assert!(
+        rules.contains("xml_profile?: jats-inert-v1|jats-inert-v2"),
+        "{rules}"
+    );
     let assets = &create.parameters["asset_rules"];
     assert!(assets.starts_with("JSON array"), "{assets}");
     assert!(assets.contains("kind: image|supplement") && assets.contains("via: link|redirect|any"));
@@ -120,13 +123,13 @@ fn catalog_exposes_every_operation_with_prefixed_names() {
         .find(|d| d.name == "berea_update_web_domain")
         .unwrap();
     assert!(update.parameters.contains_key("asset_rules"));
-    assert!(update.parameters["rules"].contains("xml_profile?: jats-inert-v1"));
+    assert!(update.parameters["rules"].contains("xml_profile?: jats-inert-v1|jats-inert-v2"));
     assert!(!update.parameters["asset_rules"].contains("xml_profile"));
     let submit = defs
         .iter()
         .find(|d| d.name == "berea_submit_import")
         .unwrap();
-    assert!(submit.parameters["xml_profile"].contains("jats-inert-v1"));
+    assert!(submit.parameters["xml_profile"].contains("jats-inert-v1|jats-inert-v2"));
     assert!(!submit.required.iter().any(|name| name == "xml_profile"));
     assert_eq!(update.required, ["domain", "expected_version"]);
     let quota = defs
@@ -367,13 +370,18 @@ fn coerces_string_arguments_to_schema_types() {
 
 #[test]
 fn jats_submit_never_infers_a_profile_or_rewrites_the_returned_identity() {
-    let mut input = json!({"mode":"ingest", "provider_id":"web", "target_id":"strict-target", "request_id":"request-1"});
-    for profiled in [false, true] {
-        let mut job = json!({"job_id":"strict-job", "source_id":"strict-target", "kind":"xml"});
-        if profiled {
-            input["xml_profile"] = json!("jats-inert-v1");
-            input["request_id"] = json!("request-2");
-            job = json!({"job_id":"profiled-job", "source_id":"profiled-source", "kind":"xml", "xml_profile":"jats-inert-v1"});
+    for (reader, profile) in [
+        ("strict", None),
+        ("v1", Some("jats-inert-v1")),
+        ("v2", Some("jats-inert-v2")),
+    ] {
+        let mut input = json!({"mode":"ingest", "provider_id":"web", "target_id":"strict-target", "request_id":reader});
+        let mut job =
+            json!({"job_id":format!("job-{reader}"), "source_id":"strict-target", "kind":"xml"});
+        if let Some(profile) = profile {
+            input["xml_profile"] = json!(profile);
+            job["source_id"] = json!(format!("source-{reader}"));
+            job["xml_profile"] = json!(profile);
         }
         let data = json!({"items":[job]});
         let reply = sse(json!({"jsonrpc":"2.0", "id":1, "result":{"structuredContent":data}}));

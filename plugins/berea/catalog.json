@@ -260,9 +260,10 @@
         "type": "string"
        },
        "xml_profile": {
-        "description": "Optional isolated JATS reader profile. Exact XML rules only; no prefix or query scope.",
+        "description": "Optional isolated JATS reader profile. Exact, query-free XML rules only; v1 and v2 are frozen distinct readers.",
         "enum": [
-         "jats-inert-v1"
+         "jats-inert-v1",
+         "jats-inert-v2"
         ],
         "type": "string"
        }
@@ -2170,9 +2171,10 @@
      "type": "array"
     },
     "xml_profile": {
-     "description": "Only with mode ingest, provider_id web and an exact target_id advertising this xml_profile. No other selectors, figures or refresh. Selects a separate source matching xml_profile_source_id; omission keeps strict XML. Never selected automatically.",
+     "description": "Only with mode ingest, provider_id web and an exact target_id advertising this xml_profile. No other selectors, figures or refresh. Selects a separate source matching xml_profile_source_id; omission keeps strict XML. Never selected automatically; v1 and v2 are frozen, distinct readers.",
      "enum": [
-      "jats-inert-v1"
+      "jats-inert-v1",
+      "jats-inert-v2"
      ],
      "type": "string"
     }
@@ -2338,9 +2340,10 @@
         "type": "string"
        },
        "xml_profile": {
-        "description": "Optional isolated JATS reader profile. Exact XML rules only; no prefix or query scope.",
+        "description": "Optional isolated JATS reader profile. Exact, query-free XML rules only; v1 and v2 are frozen distinct readers.",
         "enum": [
-         "jats-inert-v1"
+         "jats-inert-v1",
+         "jats-inert-v2"
         ],
         "type": "string"
        }
