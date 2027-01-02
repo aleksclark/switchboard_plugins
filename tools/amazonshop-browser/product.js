@@ -33,8 +33,14 @@ function snapshot() {
     || (document.querySelector('#twister, #twister_feature_div') && !variantRows.length)
     || variantRows.some(row => !dp?.contains(row))
     || all('#twister .selection').some(node => !node.closest('[id^="variation_"]'));
-  const prices = all('#dp #corePriceDisplay_desktop_feature_div .priceToPay .a-offscreen');
-  const sellers = all('#dp #sellerProfileTriggerId, #dp #merchantInfoFeature_feature_div .offer-display-feature-text-message:not(:has(#sellerProfileTriggerId))');
+  // Amazon can render new, used and wishlist forms with duplicate IDs. Only
+  // read the unique primary new offer; never mix values across these forms.
+  const boxes = all('#desktop_qualifiedBuyBox');
+  const box = boxes.length === 1 && dp?.contains(boxes[0]) && boxes[0].closest('#newAccordionRow_0') ? boxes[0] : null;
+  const scope = box || document;
+  const prices = all('#dp #corePriceDisplay_desktop_feature_div .priceToPay .a-offscreen', scope);
+  const sellers = all('#dp #sellerProfileTriggerId, #dp #merchantInfoFeature_feature_div .offer-display-feature-text-message:not(:has(#sellerProfileTriggerId))', scope)
+    .filter(n => !box || text(n));
   // Only a marketplace merchant link or an explicit Amazon retail label.
   let seller = null;
   if (sellers.length === 1) {
@@ -46,29 +52,38 @@ function snapshot() {
     }
   }
   const primary = '#dp #mir-layout-DELIVERY_BLOCK-slot-PRIMARY_DELIVERY_MESSAGE_LARGE';
-  const dates = all(`${primary} .a-text-bold`);
+  const dates = all(`${primary} .a-text-bold`, scope);
   const restricted = document.querySelector('#delivery-restriction-message, #exportsUndeliverable')
     || all(`${primary}, #deliveryBlockMessage`).some(node =>
       /cannot|can't|unable|not available|unavailable|not deliverable|does not ship|different (?:delivery )?location/i.test(node.textContent));
-  const asin = one('input#ASIN');
+  const asin = one('input#ASIN', box?.closest('form#addToCart') || document);
+  // The static header has a direct account-home link instead of the
+  // JS-populated Sign Out menu. All three pinned labels still have to match.
+  const account = one('#navbar #nav-link-accountList a[data-nav-ref="nav_youraccount_btn"][data-nav-role="signin"]');
+  const home = account && new URL(account.href, document.baseURI);
+  const personalized = home?.origin === 'https://www.amazon.com' && /^\/gp\/css\/homepage\.html(?:\/|$)/.test(home.pathname)
+    && account.contains(one('#nav-link-accountList-nav-line-1')) && !document.querySelector('#nav-item-signout');
+  const delivery = dates.length === 1 ? text(dates[0]) : null;
+
   return {
     greeting: text(one('#nav-link-accountList-nav-line-1')),
-    signedIn: one('#nav-item-signout')?.textContent.trim() === 'Sign Out'
+    signedIn: (one('#nav-item-signout')?.textContent.trim() === 'Sign Out' || personalized)
       && !document.querySelector('#nav-flyout-ya-signin, #nav-signin-tooltip'),
     recipient: text(one('#glow-ingress-line1')),
-    destination: text(one('#glow-ingress-line2')),
+    destination: text(one('#glow-ingress-line2'))?.replace(/\u200c$/, ''),
     product: !!dp && !!text(one('#dp #productTitle')) && !!asin && dp.contains(asin)
       && !all('#dp input[name="ASIN"]').some(n => n.value !== asin.value),
     asin: asin?.value, selections, unsupported: !!unsupported,
-    stock: restricted ? null : text(one('#dp #availability')),
-    price: prices.length === 1 ? text(prices[0]) : null,
+    stock: restricted ? null : text(one('#dp #availability', scope)),
+    price: prices.length === 1 ? text(prices[0]) || (box && text(one('#corePriceDisplay_desktop_feature_div .priceToPay', box))) : null,
     seller,
-    delivery: dates.length === 1 ? text(dates[0]) : null,
+    delivery,
     offerPresent: !!(prices.length || sellers.length || dates.length),
   };
 }
 
-// Permit only a date, never the surrounding delivery block (can include a name/address).
+// Permit only a date or an exact delivery window, never surrounding address text.
+const deliveryWindow = /^(?:Today|Tomorrow|Overnight) (?:[1-9]|1[0-2]) [AP]M - (?:[1-9]|1[0-2]) [AP]M$/;
 const date = /^(?:Today|Tomorrow|(?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), )?(?:January|February|March|April|May|June|July|August|September|October|November|December) (?:[1-9]|[12]\d|3[01]))$/;
 
 function interpret(page, item, expected) {
@@ -85,7 +100,7 @@ function interpret(page, item, expected) {
   }
   const { price, seller, delivery } = page;
   if (!/^(?:In Stock|Only [1-9]\d? left in stock(?: - order soon)?)\.?$/i.test(page.stock)
-      || !/^\$\d{1,7}\.\d{2}$/.test(price) || !date.test(delivery)
+      || !/^\$\d{1,7}\.\d{2}$/.test(price) || !(date.test(delivery) || deliveryWindow.test(delivery))
       || !seller || !/^[a-zA-Z0-9][a-zA-Z0-9 &.'-]{0,63}$/.test(seller) || /\d{5}/.test(seller)) return unknown;
   const identities = [expected.greeting.slice('Hello, '.length), expected.recipient.slice('Deliver to '.length),
     expected.destination.split(' ').slice(0, -1).join(' ')];
